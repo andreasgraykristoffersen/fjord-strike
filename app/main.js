@@ -3,7 +3,7 @@ const {app,BrowserWindow,screen,protocol,net,session,ipcMain,Menu}=require('elec
 const test=process.argv.includes('--test'),windowed=process.argv.includes('--windowed'),root=path.join(__dirname,'www');
 app.commandLine.appendSwitch('force_high_performance_gpu');
 app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required');
-if(test){app.commandLine.appendSwitch('disable-features','CalculateNativeWinOcclusion');app.setPath('userData',path.join(app.getPath('temp'),'fjord-strike-test'))}
+if(test){app.commandLine.appendSwitch('disable-features','CalculateNativeWinOcclusion');app.setPath('userData',path.join(app.getPath('temp'),'fjord-strike-test'+(process.env.FS_T||'')))}
 protocol.registerSchemesAsPrivileged([{scheme:'game',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 if(!app.requestSingleInstanceLock())app.quit();
 app.whenReady().then(()=>{
@@ -13,7 +13,7 @@ app.whenReady().then(()=>{
  const full=screen.getPrimaryDisplay().bounds;
  const win=new BrowserWindow({...(windowed?{width:1280,height:720,useContentSize:true,...(test?{x:-6000,y:0,skipTaskbar:true,focusable:false}:{})}:{...full,frame:false,fullscreen:true}),show:false,backgroundColor:'#10161d',title:'Fjord Strike',webPreferences:{preload:path.join(__dirname,'preload.js'),contextIsolation:true,sandbox:true,nodeIntegration:false,backgroundThrottling:false,additionalArguments:test?['--fs-test']:[]}});
  win.once('ready-to-show',()=>{if(test&&windowed)return win.showInactive();win.show();if(!windowed){win.setFullScreen(true);win.moveTop()}win.focus()});
- win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());
+ win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',(e,u)=>{if(!String(e.url||u).startsWith('game://app/'))e.preventDefault()});
  win.webContents.on('before-input-event',(e,i)=>{if(i.type==='keyDown'&&(i.key==='F11'||(i.alt&&i.key==='Enter'))){win.setFullScreen(!win.isFullScreen());e.preventDefault()}});
  app.on('second-instance',()=>{if(win.isMinimized())win.restore();win.focus()});
  ipcMain.on('quit',()=>app.quit());win.loadURL('game://app/index.html')});

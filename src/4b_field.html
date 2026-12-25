@@ -11,13 +11,15 @@ const shadMat=()=>mat({uniforms:{uY:{value:0},uK:{value:1}},transparent:true,dep
 /* landing gear, flaps and air brake */
 const M_leg=new THREE.MeshStandardMaterial({color:0xc4c8c8,roughness:.45,metalness:.5}),M_tyre=new THREE.MeshStandardMaterial({color:0x0c0c0d,roughness:.95}),M_well=new THREE.MeshStandardMaterial({color:0xd8d8d0,roughness:.7});
 const cyl=(r,h,x,y,z,ax='y',n=12,r2=r)=>{const g=new THREE.CylinderGeometry(r,r2,h,n);if(ax=='x')g.rotateZ(Math.PI/2);if(ax=='z')g.rotateX(Math.PI/2);return g.translate(x,y,z)},bxg=(w,h,d,x=0,y=0,z=0)=>new THREE.BoxGeometry(w,h,d).translate(x,y,z);
-function addGear(j,m){const G=[];const leg=(x,y,z,main,dir)=>{const p=new THREE.Group();p.position.set(x,y,z);const L=main?1.15:1.28,a=(g,ma)=>{const q=new THREE.Mesh(g,ma);q.castShadow=q.receiveShadow=true;p.add(q);return q},s=Math.sign(x);
+function addGear(j,m){const G=[],A=j.A||AIR.raven,[gx,gz,gn]=A.gear,[fx,fy,fz,fr,fw_]=A.flap;const leg=(x,y,z,main,dir)=>{const p=new THREE.Group();p.position.set(x,y,z);const L=main?1.15:1.28,a=(g,ma)=>{const q=new THREE.Mesh(g,ma);q.castShadow=q.receiveShadow=true;p.add(q);return q},s=Math.sign(x);
   a(merge(main?[cyl(.085,.75,0,-.35,0),cyl(.055,.7,0,-.85,0),cyl(.035,.95,0,-.45,.28,'y',8).rotateX(0),cyl(.05,.42,s*.16,-L,0,'x')]:[cyl(.07,.8,0,-.38,0),cyl(.045,.75,0,-.92,0),cyl(.035,.5,0,-L,0,'x'),cyl(.1,.09,0,-.62,-.1,'z',14)]),M_leg);
   a(merge(main?[cyl(.42,.27,s*.27,-L,0,'x',26)]:[cyl(.3,.13,.15,-L,0,'x',22),cyl(.3,.13,-.15,-L,0,'x',22)]),M_tyre);a(merge(main?[cyl(.23,.29,s*.27,-L,0,'x',18)]:[cyl(.16,.14,.152,-L,0,'x',14),cyl(.16,.14,-.152,-L,0,'x',14)]),M_leg);
-  const door=a(bxg(main?.03:.03,.62,main?1.3:1.0,main?s*.42:.28,-.28,0),m);if(!main)a(bxg(.03,.62,1.0,-.28,-.28,0),m);p.dir=dir;j.g.add(p);G.push(p)};leg(-1.35,-.45,1.9,true,1);leg(1.35,-.45,1.9,true,1);leg(0,-.44,-5.1,false,-1);
- const fl=[1,-1].map(s=>{const p=new THREE.Group();p.position.set(s*3.25,.0,4.72);p.rotation.y=s*.19;const q=new THREE.Mesh(bxg(2.4,.05,.85,0,0,.4),m);q.castShadow=true;p.add(q);j.g.add(p);return p});
- const br=new THREE.Group();br.position.set(0,.86,1.3);{const q=new THREE.Mesh(bxg(.95,.05,1.5,0,0,.75),m);q.castShadow=true;br.add(q)}j.g.add(br);
+  const door=a(bxg(main?.03:.03,.62,main?1.3:1.0,main?s*.42:.28,-.28,0),m);if(!main)a(bxg(.03,.62,1.0,-.28,-.28,0),m);p.dir=dir;j.g.add(p);G.push(p)};leg(-gx,-.45,gz,true,1);leg(gx,-.45,gz,true,1);leg(0,-.44,gn,false,-1);
+ const fl=[1,-1].map(s=>{const p=new THREE.Group();p.position.set(s*fx,fy,fz);p.rotation.y=s*fr;const q=new THREE.Mesh(bxg(fw_,.05,.85,0,0,.4),M_flap);q.castShadow=true;p.add(q);j.g.add(p);return p});
+ const br=new THREE.Group();br.position.set(0,.86,1.3);{const q=new THREE.Mesh(bxg(.95,.05,1.5,0,0,.75),M_flap);q.castShadow=true;br.add(q)}j.g.add(br);
  j.gear=(g,f,b)=>{for(const p of G){p.visible=g>.03;p.rotation.x=p.dir*(1-smooth(0,1,g))*1.6}fl.forEach(p=>{p.visible=f>.02;p.rotation.x=f*.62});br.visible=b>.03;br.rotation.x=-b*.95};j.gear(0,0,0)}
+/* an aircraft standing still, wheels down */
+function parked(k){const A=AIR[k],m=skinOf(k),g=new THREE.Group();for(const[ge,ma,z]of[[A.body,m],[A.can,M_can],[A.dark,M_dark],[A.noz,M_noz],[A.stab[0],m,A.stabZ??7],[A.stab[1],m,A.stabZ??7]]){const q=new THREE.Mesh(ge,ma);if(z!=null)q.position.z=z;g.add(q)}const j={g,A};addGear(j,m);j.gear(1,0,0);return g}
 /* everything that stands on the airfield */
 function buildField(){fieldG=new THREE.Group();fieldG.position.set(RW.x,RW.y,RW.z);fieldG.rotation.y=-RW.a;scene.add(fieldG);
  // inside the group: +x is right of the runway, -z is along it
@@ -35,8 +37,8 @@ function buildField(){fieldG=new THREE.Group();fieldG.position.set(RW.x,RW.y,RW.
  {const L=[];for(const z of[-270,-130,-10,110,240])L.push(cyl(.16,17,257,8.5,z),bxg(.7,.4,3.4,256.4,17,z));add(L,wall);const K=[];for(const z of[-270,-130,-10,110,240])K.push(bxg(.12,.3,3.1,256,16.85,z));add(K,lit)}
  {const L=[];for(let i=0;i<6;i++)L.push(bxg(2.4,1.7,5,262+(i%3)*4,.95,86+(i/3|0)*8));add(L,red)}
  // parked jets
- for(const[x,z,a]of[[282,-190,-1.571],[282,50,-1.571],[226,-96,-1.2],[226,-66,-1.2]]){const g=new THREE.Group();for(const[ge,m]of[[G_body,M_us],[G_can,M_can],[G_dark,M_dark],[G_noz,M_noz],[G_stab[0],M_us,7],[G_stab[1],M_us,7]]){const q=new THREE.Mesh(ge,m);if(ge===G_stab[0]||ge===G_stab[1])q.position.z=7;g.add(q)}const j={g};addGear(j,M_us);j.gear(1,0,0);g.position.set(x,2.02,z);g.rotation.y=-a-Math.PI;fieldG.add(g);
-  const sg=new THREE.Mesh(G_body,FS_);sg.position.copy(g.position);sg.rotation.copy(g.rotation);sg.frustumCulled=false;sg.renderOrder=12;fieldG.add(sg)}
+ for(const[x,z,a,k]of[[282,-190,-1.571,'raven'],[282,50,-1.571,'arrow'],[226,-96,-1.2,'ox'],[226,-66,-1.2,'swift']]){const g=parked(k);g.position.set(x,2.02,z);g.rotation.y=-a-Math.PI;fieldG.add(g);
+  const sg=new THREE.Mesh(AIR[k].body,FS_);sg.position.copy(g.position);sg.rotation.copy(g.rotation);sg.frustumCulled=false;sg.renderOrder=12;fieldG.add(sg)}
  {const sh=new THREE.Mesh(merge(S.filter(g=>g.index)),FS_);sh.frustumCulled=false;sh.renderOrder=12;fieldG.add(sh)}FS_.uniforms.uY.value=RW.y;
  // wind sock
  {const p=new THREE.Mesh(cyl(.1,8,0,4,0),white);p.position.set(-48,0,760);fieldG.add(p);const q=p.clone();q.position.set(-48,0,-760);fieldG.add(q);sockG=[p,q].map(b=>{const h=new THREE.Group();h.position.set(0,7.8,0);for(let i=0;i<5;i++){const c=new THREE.Mesh(new THREE.CylinderGeometry(.62-i*.08,.70-i*.08,1,12,1,true).rotateX(-Math.PI/2).translate(0,0,.5+i),new THREE.MeshStandardMaterial({color:i%2?0xe8e4da:0xe2581e,roughness:.8,side:THREE.DoubleSide}));h.add(c)}b.add(h);return h})}

@@ -42,6 +42,7 @@ const impT=(()=>{const fr=224,w=AZ*fr,h=NT*ELN*fr,o={minFilter:THREE.LinearMipma
 const TREE=`precision highp sampler2D;`+HFN+`
 float hs(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec3 rotY(vec3 v,float a){float c=cos(a),s=sin(a);return vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);}
+uniform vec3 uCl[8];
 struct Tree{vec3 P;float s;float k;float a;float d;vec3 tint;float sh;float r;};
 Tree treeAt(vec2 cell){Tree t;float r=hs(cell),r2=hs(cell+71.3),r3=hs(cell+13.7),r4=hs(cell+5.1);vec2 p=(cell+vec2(r,r2)*.92)*${CS.toFixed(6)};float h=hBil(p);vec2 uv=wuv(p);vec2 nn=textureLod(uN,uv,0.).rg*2.-1.;float ny=sqrt(max(0.,1.-dot(nn,nn)));
  float f=forest(p,h,ny);t.P=vec3(p.x,h,p.y);t.d=length(t.P-cameraPosition);t.a=r*6.28;t.r=r4;float zone=textureLod(uNoise,p/1700.+.21,0.).r;float edge=1.-smoothstep(.25,.95,f);
@@ -49,9 +50,28 @@ Tree treeAt(vec2 cell){Tree t;float r=hs(cell),r2=hs(cell+71.3),r3=hs(cell+13.7)
  float on=step(r2*.72+.06,f);t.s=(t.k>2.5?9.+8.*r3:13.+15.*r3*r3+4.*r)*mix(1.,.55,smoothstep(420.,900.,h))*on;
  if(on<.5&&rwOut(p)>.5&&r3>.80&&f<.9&&h>9.&&h<900.&&ny>.78&&zone>.40){t.k=3.;t.s=1.6+3.4*r4;}
  t.s*=1.-smoothstep(${PATCH*PN/2-900}.,${PATCH*PN/2-60}.,t.d);
- t.tint=mix(vec3(.80,.86,.86),vec3(1.22,1.12,.92),hs(cell+31.9));if(t.k>2.5&&r3>.8)t.tint*=mix(vec3(1.2,1.02,.62),vec3(1.32,.86,.5),r);t.sh=textureLod(uS,uv,0.).r;return t;}
+ 
+#if MAPK==1
+ t.s=(r3>.62&&h>8.&&h<700.&&ny>.86&&rwOut(p)>.5&&zone>.46&&r4>.35)?1.2+2.6*r4*r4:0.;t.k=3.;
+#elif MAPK==3
+ t.k=(r4<.86||h<60.)?3.:1.;t.s*=.9;
+#endif
+ for(int i=0;i<8;i++)if(uCl[i].z>0.&&distance(p,uCl[i].xy)<uCl[i].z*(.85+.3*r3))t.s=0.;
+ t.tint=mix(vec3(.80,.86,.86),vec3(1.22,1.12,.92),hs(cell+31.9));
+#if MAPK==0
+ if(t.k>2.5&&r3>.8)t.tint*=mix(vec3(1.2,1.02,.62),vec3(1.32,.86,.5),r);
+#elif MAPK==1
+ t.tint*=vec3(1.0,.88,.62);
+#elif MAPK==3
+ t.tint*=mix(vec3(.55,.86,.42),vec3(.86,1.10,.52),r3);
+#endif
+ t.sh=textureLod(uS,uv,0.).r;return t;}
 `;
-const LEAF=`vec3 leafLight(vec3 c,vec3 n,float ao,float sh,vec3 P,vec3 V){float s=sh*cloudShade(P),b=max(dot(V,uSun),0.);vec3 L=uSunCol*(max(dot(n,uSun)*.72+.28,0.)*mix(.10,1.,ao*ao)+.55*b*b*b*ao)*s+uAmb*(.68+.32*n.y)*mix(.12,1.,ao)*1.25+uSunCol*uSun.y*.06*ao;c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.22);return c*L*1.08;}`;
+const LEAF=`vec3 leafLight(vec3 c,vec3 n,float ao,float sh,vec3 P,vec3 V){float s=sh*cloudShade(P),b=max(dot(V,uSun),0.);vec3 L=uSunCol*(max(dot(n,uSun)*.72+.28,0.)*mix(.10,1.,ao*ao)+.55*b*b*b*ao)*s+uAmb*(.68+.32*n.y)*mix(.12,1.,ao)*1.25+uSunCol*uSun.y*.06*ao;c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.22);
+#if MAPK==2
+ c=mix(c,vec3(.74,.79,.86),smoothstep(-.05,.55,n.y)*.72*smoothstep(.25,.8,ao));
+#endif
+ return c*L*1.08;}`;
 const idAttr=n=>{const a=new Float32Array(n);for(let i=0;i<n;i++)a[i]=i;return new THREE.InstancedBufferAttribute(a,1)};
 const treeU={tA:{value:impT[0]},tN:{value:impT[1]},tL:{value:leafTex}};
 const quadIds=idAttr(TS*TS),impG=new THREE.InstancedBufferGeometry();impG.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));impG.setIndex([0,1,2,0,2,3]);impG.setAttribute('aId',quadIds);impG.instanceCount=TS*TS;
@@ -80,14 +100,26 @@ const nearC={value:new THREE.Vector2()},nearIds=idAttr(NG*NG),nearT=treeG.map((g
 const grassT=(()=>{const n=256,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d');for(let i=0;i<150;i++){const x=tr(30,226),l=tr(.6,1.75),h=tr(90,240)*(1-Math.abs(x-128)/190),b=(x-128)*.35+tr(-34,34),v=tr(95,235)|0;g.fillStyle=`rgb(${v},${v},${v})`;g.beginPath();g.moveTo(x-3*l,n);g.quadraticCurveTo(x+b*.2,n-h*.6,x+b,n-h);g.quadraticCurveTo(x+b*.3+2,n-h*.5,x+3*l,n);g.fill()}const d=g.getImageData(0,0,n,n).data,f=new Uint8Array(n*n*2);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const s=((n-1-y)*n+x)*4,k=(y*n+x)*2;f[k]=d[s+3]?d[s]:150;f[k+1]=d[s+3]}return dt2(f,n,n,THREE.RGFormat,THREE.UnsignedByteType,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,unpackAlignment:1})})();
 const GN=176,GS=1.05,grassC={value:new THREE.Vector2()},gG=new THREE.InstancedBufferGeometry();{const p=[],ix=[];for(let k=0;k<3;k++){const a=k*1.047+.2,b=p.length/3;for(const[x,y]of[[-1,0],[1,0],[1,1],[-1,1]])p.push(x,y,a);ix.push(b,b+1,b+2,b,b+2,b+3)}gG.setAttribute('position',new THREE.Float32BufferAttribute(p,3));gG.setIndex(ix);gG.setAttribute('aId',idAttr(GN*GN));gG.instanceCount=GN*GN}
 const grass=new THREE.Mesh(gG,mat({uniforms:{uC:grassC,tG:{value:grassT}},side:THREE.DoubleSide,alphaToCoverage:true,vertexShader:COMMON+TREE+`attribute float aId;uniform vec2 uC;varying vec2 vU;varying vec3 vC,vW;varying float vS;void main(){vec2 cell=uC+vec2(mod(aId,${GN}.),floor(aId/${GN}.));float r=hs(cell),r2=hs(cell+9.7);vec2 p=(cell+vec2(r,r2))*${GS};float h=hBil(p);vec2 uv=wuv(p);vec3 N=textureLod(uN,uv,0.).xyz;N=vec3(N.x*2.-1.,0.,N.y*2.-1.);N.y=sqrt(max(.02,1.-dot(N.xz,N.xz)));
-  vec3 P=vec3(p.x,h,p.y);float d=length(P-cameraPosition);float g=textureLod(uNoise,p/47.,0.).g;float s=(.38+.75*r2)*mix(.5,1.5,g)*smoothstep(${(GN*GS/2).toFixed(1)},${(GN*GS/2*.6).toFixed(1)},d)*step(4.5,h)*(1.-smoothstep(900.,1300.,h))*step(.78,N.y);{vec2 l=rwl(p);if(abs(l.x-60.)<300.&&abs(l.y)<1700.){s*=.5;if(max(abs(l.x)-30.5,abs(l.y)-1262.)<0.||(abs(l.x-150.)<10.&&abs(l.y)<1201.)||(abs(l.x-205.)<49.&&abs(l.y)<301.)||(l.x>0.&&l.x<152.&&min(abs(abs(l.y)-1188.),abs(abs(l.y)-420.))<10.))s=0.;}}if(s<.06){gl_Position=vec4(2.,2.,2.,1.);return;}
+  vec3 P=vec3(p.x,h,p.y);float d=length(P-cameraPosition);float g=textureLod(uNoise,p/47.,0.).g;float s=(.38+.75*r2)*mix(.5,1.5,g)*smoothstep(${(GN*GS/2).toFixed(1)},${(GN*GS/2*.6).toFixed(1)},d)*step(4.5,h)*(1.-smoothstep(900.,1300.,h))*step(.78,N.y);
+#if MAPK==1
+ s*=step(.80,r2)*1.2;
+#elif MAPK==2
+ s*=step(.72,r2)*(1.-smoothstep(20.,90.,h));
+#endif
+ {vec2 l=rwl(p);if(abs(l.x-60.)<300.&&abs(l.y)<1700.){s*=.5;if(max(abs(l.x)-30.5,abs(l.y)-1262.)<0.||(abs(l.x-150.)<10.&&abs(l.y)<1201.)||(abs(l.x-205.)<49.&&abs(l.y)<301.)||(l.x>0.&&l.x<152.&&min(abs(abs(l.y)-1188.),abs(abs(l.y)-420.))<10.))s=0.;}}if(s<.06){gl_Position=vec4(2.,2.,2.,1.);return;}
   float a=position.z+r*6.28;vec2 q=vec2(cos(a),sin(a))*position.x*s*.85;P+=vec3(q.x,position.y*s*.85-.05,q.y);P.xz+=vec2(-sin(a),cos(a))*position.y*s*.5;P.xz+=vec2(sin(uT*2.1+p.x*.3),cos(uT*1.6+p.y*.3))*.09*position.y*s;vU=vec2(position.x*.5+.5,position.y);float ff=forest(p,h,N.y);s*=1.-.35*ff;vC=mix(ground(p,h,N.y),vec3(.036,.044,.016),ff*.8)*mix(.5,1.6,position.y)*mix(.75,1.2,r);vS=textureLod(uS,uv,0.).r;vW=P;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`,
  fragmentShader:COMMON+LEAF+`uniform sampler2D tG;varying vec2 vU;varying vec3 vC,vW;varying float vS;void main(){vec2 t=texture2D(tG,vU).rg;if(t.g<.2)discard;gl_FragColor=vec4(leafLight(vC*(.55+.8*t.r),vec3(0.,1.,0.),mix(.45,1.,vU.y),vS,vW,normalize(vW-cameraPosition)),clamp((t.g-.4)/max(fwidth(t.g),.05)+.5,0.,1.));if(gl_FragColor.a<.05)discard;}`}));
 grass.frustumCulled=false;grass.renderOrder=13;scene.add(grass);
 const RKN=44,rockC={value:new THREE.Vector2()},rkG=new THREE.InstancedBufferGeometry();{const b=new THREE.IcosahedronGeometry(1,3),p=b.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);let k=1;for(const[a,c,d,e]of[[.8,.5,.3,.62],[-.6,.7,.4,.7],[.1,.6,-.8,.66],[-.7,.2,-.7,.72],[.6,-.1,.8,.74],[0,1,.1,.6],[.9,.1,-.4,.76]]){const l=Math.hypot(a,c,d),q=(x*a+y*c+z*d)/l;if(q>e)k=Math.min(k,e/q)}k*=1+.05*Math.sin(x*9+z*5)*Math.sin(y*8);p.setXYZ(i,x*k,y*k*.72,z*k)}b.computeVertexNormals();for(const a of['position','normal'])rkG.setAttribute(a,b.attributes[a]);rkG.setAttribute('aId',idAttr(RKN*RKN));rkG.instanceCount=RKN*RKN}
 const rocks=new THREE.Mesh(rkG,mat({uniforms:{uC:rockC},vertexShader:COMMON+TREE+`attribute float aId;uniform vec2 uC;varying vec3 vN,vW,vL;varying float vS,vM;void main(){vec2 cell=uC+vec2(mod(aId,${RKN}.),floor(aId/${RKN}.));float r=hs(cell+3.3),r2=hs(cell+44.1),r3=hs(cell+90.2);vec2 p=(cell+vec2(r2,r3))*9.;float h=hBil(p);vec2 uv=wuv(p);vec2 nn=textureLod(uN,uv,0.).rg*2.-1.;float ny=sqrt(max(0.,1.-dot(nn,nn)));float d=length(vec3(p.x,h,p.y)-cameraPosition);
   float pr=.05+.35*smoothstep(.93,.78,ny)+.5*smoothstep(.45,.62,textureLod(uNoise,p/330.,0.).g)*.35;float s=step(r,pr)*(.35+2.4*r3*r3*r3+.5*r2)*(1.-smoothstep(150.,195.,d))*step(1.5,h)*step(.5,rwOut(p));if(s<.05){gl_Position=vec4(2.,2.,2.,1.);return;}float a=r2*40.;vL=position*s+r3*30.;vN=rotY(normal,a);vW=vec3(p.x,h-.12*s,p.y)+rotY(position*vec3(1.,.7+.6*r2,1.25),a)*s;vS=textureLod(uS,uv,0.).r;vM=position.y;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
- fragmentShader:COMMON+`varying vec3 vN,vW,vL;varying float vS,vM;void main(){vec4 a=texture2D(uNoise,vL.xz*.21),b=texture2D(uNoise,vL.xy*.33+.4);vec3 n=normalize(vN+vec3(a.b-.5,b.b-.5,a.a-.5)*1.5);float k=a.g*.5+b.r*.6;vec3 c=mix(vec3(.10,.095,.088),vec3(.34,.32,.29),k);c=mix(c,vec3(.10,.12,.035),smoothstep(.55,.8,n.y*.6+a.r*.5)*.75);vec3 L=uSunCol*max(dot(n,uSun),0.)*vS*cloudShade(vW)+uAmb*(.55+.45*n.y)*smoothstep(-.6,.5,vM);gl_FragColor=vec4(c*L,1.);}`}));
+ fragmentShader:COMMON+`varying vec3 vN,vW,vL;varying float vS,vM;void main(){vec4 a=texture2D(uNoise,vL.xz*.21),b=texture2D(uNoise,vL.xy*.33+.4);vec3 n=normalize(vN+vec3(a.b-.5,b.b-.5,a.a-.5)*1.5);float k=a.g*.5+b.r*.6;vec3 c=mix(vec3(.10,.095,.088),vec3(.34,.32,.29),k);
+#if MAPK==1
+ c=mix(vec3(.17,.075,.04),vec3(.46,.25,.14),k);
+#elif MAPK==2
+ c=mix(c,vec3(.78,.82,.88),smoothstep(.25,.6,n.y));
+#endif
+ c=mix(c,vec3(.10,.12,.035),smoothstep(.55,.8,n.y*.6+a.r*.5)*(MAPK==1||MAPK==2?0.:.75));vec3 L=uSunCol*max(dot(n,uSun),0.)*vS*cloudShade(vW)+uAmb*(.55+.45*n.y)*smoothstep(-.6,.5,vM);gl_FragColor=vec4(c*L,1.);}`}));
 rocks.frustumCulled=false;rocks.renderOrder=13;scene.add(rocks);
 function placeTrees(gh){const c=camera.position,h=PN>>1,ci=Math.round(c.x/PATCH-.5),cj=Math.round(c.z/PATCH-.5),rg=PATCH*PN/2*QUAL[qual].far;let i=0;for(let a=-h;a<=h;a++)for(let b=-h;b<=h;b++){const m=patches[i++],x=(ci+a)*PATCH,z=(cj+b)*PATCH;m.uC.set((ci+a)*TS,(cj+b)*TS);
   const y=gh(x+300,z+300);if(y<-60){m.visible=m.sh.visible=false;continue}bx.min.set(x,y-420,z);bx.max.set(x+PATCH,y+440,z+PATCH);const d=bx.distanceToPoint(c),v=frus.intersectsBox(bx);m.visible=v&&d<rg;
