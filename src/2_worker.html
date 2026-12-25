@@ -1,0 +1,92 @@
+<!-- World generator, run in a Web Worker: noise, mountains, water erosion, baked sun shadows -->
+<script type="text/plain" id="gen">
+const SIZE=24576;let R=1234567;const rnd=()=>{R|=0;R=R+0x6D2B79F5|0;let t=Math.imul(R^R>>>15,1|R);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const P=new Uint8Array(512);{const a=[...Array(256).keys()];for(let i=255;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}for(let i=0;i<512;i++)P[i]=a[i&255]}
+const GX=new Float32Array(256),GY=new Float32Array(256);for(let i=0;i<256;i++){GX[i]=Math.cos(i/256*6.2832);GY[i]=Math.sin(i/256*6.2832)}
+// gradient noise, optional wrap period w
+function gn(x,y,w){let X=Math.floor(x),Y=Math.floor(y);const fx=x-X,fy=y-Y;let X1=X+1,Y1=Y+1;
+ if(w){X=((X%w)+w)%w;X1=((X1%w)+w)%w;Y=((Y%w)+w)%w;Y1=((Y1%w)+w)%w}else{X&=255;Y&=255;X1&=255;Y1&=255}
+ const u=fx*fx*fx*(fx*(fx*6-15)+10),v=fy*fy*fy*(fy*(fy*6-15)+10);
+ const a=P[P[X]+Y],b=P[P[X1]+Y],c=P[P[X]+Y1],d=P[P[X1]+Y1];
+ const n0=GX[a]*fx+GY[a]*fy,n1=GX[b]*(fx-1)+GY[b]*fy,n2=GX[c]*fx+GY[c]*(fy-1),n3=GX[d]*(fx-1)+GY[d]*(fy-1);
+ return 1.5*(n0+u*(n1-n0)+v*(n2-n0+u*(n3-n2-n1+n0)))}
+function fbm(x,y,o){let s=0,a=.5;for(let i=0;i<o;i++){s+=a*gn(x,y);x=x*2.03+17.3;y=y*2.03+9.1;a*=.5}return s}
+const ss=(a,b,x)=>{x=(x-a)/(b-a);x=x<0?0:x>1?1:x;return x*x*(3-2*x)};
+const say=(p,m)=>postMessage({t:'p',p,m});
+function raw(u,v){ // kilometres from the centre -> metres
+ const wx=u+1.5*fbm(u*.16+3,v*.16+7,3),wy=v+1.5*fbm(u*.16+51,v*.16+23,3);
+ let s=0,a=.55,f=.21,w=1;for(let i=0;i<7;i++){let n=1-Math.abs(gn(wx*f+i*13.7,wy*f+i*5.1))*1.55;n=n<0?0:n;n*=n*w;w=Math.min(1,n*1.7);s+=n*a;a*=.47;f*=2.07}
+ const r=Math.hypot(u,v)/12.2+.42*fbm(u*.13+90,v*.13+40,4);
+ const land=ss(.98,.5,r);
+ const fj=Math.abs(fbm(wx*.085+31,wy*.085+77,2)),ch=ss(.012,.13,fj);
+ const mass=.55+.75*ss(-.25,.35,fbm(u*.11+8,v*.11+61,2));
+ return -170+land*(210*ss(0,.4,ch)+2500*Math.pow(s,1.35)*mass*ch)}
+function erode(h,n,drops,rad,life){const D=[],W=[];let sum=0;for(let y=-rad;y<=rad;y++)for(let x=-rad;x<=rad;x++){const d=Math.hypot(x,y);if(d<rad+.01){const q=1-d/(rad+.5);D.push(y*n+x);W.push(q);sum+=q}}for(let i=0;i<W.length;i++)W[i]/=sum;
+ const K=D.length;for(let k=0;k<drops;k++){let x=rad+1+rnd()*(n-2*rad-4),y=rad+1+rnd()*(n-2*rad-4),dx=0,dy=0,sp=1,wa=1,sed=0;
+  for(let l=0;l<life;l++){const X=x|0,Y=y|0,i=Y*n+X,fx=x-X,fy=y-Y,a=h[i],b=h[i+1],c=h[i+n],d=h[i+n+1],H=a*(1-fx)*(1-fy)+b*fx*(1-fy)+c*(1-fx)*fy+d*fx*fy;
+   if(H<-.004)break;const gx=(b-a)*(1-fy)+(d-c)*fy,gy=(c-a)*(1-fx)+(d-b)*fx;dx=dx*.06-gx*.94;dy=dy*.06-gy*.94;const L=Math.hypot(dx,dy);if(L<1e-9)break;dx/=L;dy/=L;x+=dx;y+=dy;
+   if(x<rad+1||y<rad+1||x>n-rad-3||y>n-rad-3)break;
+   const X2=x|0,Y2=y|0,j=Y2*n+X2,f2=x-X2,g2=y-Y2,H2=h[j]*(1-f2)*(1-g2)+h[j+1]*f2*(1-g2)+h[j+n]*(1-f2)*g2+h[j+n+1]*f2*g2,dh=H2-H;
+   const cap=Math.max(-dh*sp*wa*4.5,.0008);
+   if(sed>cap||dh>0){const m=dh>0?Math.min(dh,sed):(sed-cap)*.3;sed-=m;h[i]+=m*(1-fx)*(1-fy);h[i+1]+=m*fx*(1-fy);h[i+n]+=m*(1-fx)*fy;h[i+n+1]+=m*fx*fy}
+   else{const m=Math.min((cap-sed)*.3,-dh);for(let q=0;q<K;q++)h[i+D[q]]-=m*W[q];sed+=m}
+   sp=Math.sqrt(Math.max(0,sp*sp-dh*4*8));if(sp>6)sp=6;wa*=.985}}}
+// loose rock slides until no slope is steeper than the talus limit
+function slide(h,n,lim,it){for(let k=0;k<it;k++)for(let y=1;y<n-1;y++)for(let x=1;x<n-1;x++){const i=y*n+x;if(h[i]<-.02)continue;for(const d of[1,-1,n,-n]){const e=h[i]-h[i+d]-lim;if(e>0){h[i]-=e*.24;h[i+d]+=e*.24}}}}
+function up2(h,n){const m=n*2,t=new Float32Array(m*n),o=new Float32Array(m*m),c=(i)=>i<0?0:i>=n?n-1:i;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const r=y*n;t[y*m+2*x]=h[r+x];t[y*m+2*x+1]=(9*(h[r+x]+h[r+c(x+1)])-h[r+c(x-1)]-h[r+c(x+2)])/16}
+ for(let y=0;y<n;y++){const a=c(y-1)*m,b=y*m,d=c(y+1)*m,e=c(y+2)*m;for(let x=0;x<m;x++){o[2*y*m+x]=t[b+x];o[(2*y+1)*m+x]=(9*(t[b+x]+t[d+x])-t[a+x]-t[e+x])/16}}return o}
+const fb=new Float32Array(1),ib=new Uint32Array(fb.buffer);
+function half(v){fb[0]=v;const x=ib[0],s=x>>>16&0x8000,e=(x>>>23&255)-112;if(e<=0)return s;return s|(e<<10)|(x>>>13&1023)}
+let H1,dep;const N1=1024,N2=2048;
+/* airfield: look for low, even ground with open air at both ends, then level it */
+function field(o,n){const c=SIZE/n,H=(x,z)=>{const X=Math.round((x/SIZE+.5)*n-.5),Y=Math.round((z/SIZE+.5)*n-.5);return X<0||Y<0||X>=n||Y>=n?-170:o[Y*n+X]};let B=null;
+ for(let z=-10240;z<=10240;z+=256)for(let x=-10240;x<=10240;x+=256){const h0=H(x,z);if(h0<6||h0>150)continue;for(let k=0;k<24;k++){const a=k*Math.PI/12,S=Math.sin(a),C=Math.cos(a);let lo=1e9,hi=-1e9,su=0,m=0,low=0;
+   for(let s=-1500;s<=1500;s+=300)for(let q=-180;q<=300;q+=120){const h=H(x+S*s+C*q,z-C*s+S*q);if(h<4)low++;lo=Math.min(lo,h);hi=Math.max(hi,h);su+=h;m++}
+   if(hi-lo>110||low>6)continue;const y=Math.max(14,su/m);let v=0;
+   for(let d=1500;d<9500;d+=400)for(const q of[-250,0,250]){v+=Math.max(0,H(x-S*d+C*q,z+C*d+S*q)-y-(d-1300)*.040);v+=.6*Math.max(0,H(x+S*d+C*q,z-C*d+S*q)-y-(d-1300)*.085)}
+   const cost=(hi-lo)+low*9+v*.6+Math.hypot(x,z)*.002;if(!B||cost<B.cost)B={cost,x,z,a,y}}}
+ if(!B)B={cost:1e9,x:0,z:9000,a:0,y:16};const S=Math.sin(B.a),C=Math.cos(B.a);
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){const X=(i+.5)*c-SIZE/2-B.x,Z=(j+.5)*c-SIZE/2-B.z;if(X*X+Z*Z>6e6)continue;const s=Math.abs(X*S-Z*C)-1500,q=Math.abs(X*C+Z*S-60)-290,d=Math.hypot(Math.max(0,s),Math.max(0,q));if(d<520){const k=ss(520,0,d);o[j*n+i]+=(B.y-o[j*n+i])*k}}
+ return B}
+function noise2(){const n=512,a=new Float32Array(n*n),d=new Uint8Array(n*n*4);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){let s=0,am=.5,f=4;for(let o=0;o<6;o++){s+=am*gn(x/n*f+.5,y/n*f+.5,f);am*=.52;f*=2}a[y*n+x]=s}
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=y*n+x;let r=0,am=.5,f=6;for(let o=0;o<5;o++){r+=am*(1-Math.abs(gn(x/n*f+.3,y/n*f+.7,f))*1.6);am*=.5;f*=2}
+  const gx=a[y*n+(x+1)%n]-a[y*n+(x+n-1)%n],gy=a[((y+1)%n)*n+x]-a[((y+n-1)%n)*n+x];
+  d[i*4]=Math.max(0,Math.min(255,(a[i]*.72+.5)*255));d[i*4+1]=Math.max(0,Math.min(255,r*255));d[i*4+2]=Math.max(0,Math.min(255,gx*900+127.5));d[i*4+3]=Math.max(0,Math.min(255,gy*900+127.5))}return d}
+function noise3(){const n=64,d=new Uint8Array(n*n*n*2);
+ const mk=c=>{const a=new Float32Array(c*c*c*3);for(let i=0;i<a.length;i++)a[i]=rnd();return a};
+ const wor=(pt,c,x,y,z)=>{x*=c;y*=c;z*=c;const X=x|0,Y=y|0,Z=z|0;let m=9;for(let k=-1;k<2;k++)for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){const q=(((Z+k+c)%c)*c*c+((Y+j+c)%c)*c+(X+i+c)%c)*3,a=X+i+pt[q]-x,b=Y+j+pt[q+1]-y,e=Z+k+pt[q+2]-z,s=a*a+b*b+e*e;if(s<m)m=s}return 1-Math.min(1,Math.sqrt(m))};
+ const vl=(pt,c,x,y,z)=>{x*=c;y*=c;z*=c;const X=x|0,Y=y|0,Z=z|0;let u=x-X,v=y-Y,w=z-Z;u=u*u*(3-2*u);v=v*v*(3-2*v);w=w*w*(3-2*w);const g=(i,j,k)=>pt[(((Z+k)%c)*c*c+((Y+j)%c)*c+(X+i)%c)*3];
+  const l=(a,b,t)=>a+(b-a)*t;return l(l(l(g(0,0,0),g(1,0,0),u),l(g(0,1,0),g(1,1,0),u),v),l(l(g(0,0,1),g(1,0,1),u),l(g(0,1,1),g(1,1,1),u),v),w)};
+ const A=mk(4),B=mk(8),C=mk(16),V=mk(4),V2=mk(8),V3=mk(16),E=mk(6),F=mk(12),G=mk(22);
+ for(let z=0,i=0;z<n;z++){for(let y=0;y<n;y++)for(let x=0;x<n;x++,i+=2){const a=x/n,b=y/n,c=z/n;
+  const w=wor(A,4,a,b,c)*.62+wor(B,8,a,b,c)*.26+wor(C,16,a,b,c)*.12,p=vl(V,4,a,b,c)*.55+vl(V2,8,a,b,c)*.3+vl(V3,16,a,b,c)*.15;
+  d[i]=Math.max(0,Math.min(255,(w*.72+p*.5-.02)*255));d[i+1]=255*(wor(E,6,a,b,c)*.6+wor(F,12,a,b,c)*.27+wor(G,22,a,b,c)*.13)}if(z%16==0)say(.04+.1*z/n,'Growing clouds')}return d}
+function bake(sun){const n=N1,h=H1,c=SIZE/n,o=new Uint8Array(n*n*4),L=Math.hypot(sun[0],sun[2]),dx=sun[0]/L,dz=sun[2]/L,tg=sun[1]/L;
+ const st=[];for(let t=1.5;t<2600/tg/c&&t<900;t=t*1.055+.35)st.push(t);
+ const dirs=[...Array(8)].map((_,i)=>[Math.cos(i*.785),Math.sin(i*.785)]),ds=[2,5,11,22];
+ for(let y=0;y<n;y++){for(let x=0;x<n;x++){const i=y*n+x,b=Math.max(0,h[i]);let s=1;
+  for(let k=0;k<st.length;k++){const t=st[k],X=x+dx*t|0,Y=y+dz*t|0;if(X<0||Y<0||X>=n||Y>=n)break;const r=b+4+t*c*tg;if(r>2700)break;const q=(r-h[Y*n+X])/(t*c*.035+6);if(q<s){s=q;if(s<=0){s=0;break}}}
+  let ao=0;if(h[i]>-5)for(const d of dirs){let m=0;for(const e of ds){const X=x+d[0]*e|0,Y=y+d[1]*e|0;if(X<0||Y<0||X>=n||Y>=n)continue;const a=(h[Y*n+X]-b)/(e*c);if(a>m)m=a}ao+=1/(1+m*m*1.4)}else ao=8;
+  o[i*4]=s*s*(3-2*s)*255;o[i*4+1]=ao/8*255;o[i*4+2]=dep?Math.max(0,Math.min(255,127+dep[i]*5)):127;o[i*4+3]=255}
+  if(y%256==0)say(.9+.1*y/n,'Casting mountain shadows')}return o}
+onmessage=e=>{const m=e.data;if(m.t=='bake'){const s=bake(m.sun);postMessage({t:'shade',s},[s.buffer]);return}
+ say(.02,'Mixing noise');const n2=noise2(),n3=noise3();
+ let n=512,h=new Float32Array(n*n);for(let y=0;y<n;y++){for(let x=0;x<n;x++)h[y*n+x]=raw((x/n-.5)*24.576,(y/n-.5)*24.576)/2400;if(y%64==0)say(.15+.12*y/n,'Raising mountains')}
+ for(let k=0;k<8;k++){erode(h,n,60000,2,48);say(.27+.04*k,'Carving valleys with rain')}
+ slide(h,n,.92*48/2400,26);erode(h,n,60000,2,48);slide(h,n,1.02*48/2400,5);h=up2(h,n);n=1024;const before=h.slice();for(let k=0;k<6;k++){erode(h,n,70000,2,36);say(.6+.03*k,'Cutting gullies')}
+ slide(h,n,1.3*24/2400,4);dep=new Float32Array(n*n);for(let i=0;i<dep.length;i++)dep[i]=(h[i]-before[i])*2400;
+ h=up2(h,n);n=N2;say(.8,'Adding rock detail');
+ const cell=SIZE/n;const o=new Float32Array(n*n);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=y*n+x;let v=h[i]*2400;if(v>0)v*=1.12+.3*ss(300,1500,v);const sl=Math.min(1.6,Math.hypot(h[i]-h[y*n+Math.min(n-1,x+1)],h[i]-h[Math.min(n-1,y+1)*n+x])*2400/cell);
+  if(v>4){const f=1/9,q=1-Math.abs(gn(x*f*.6,y*f*.6))*1.7;v+=((q-.5)*26+gn(x*f*2.3,y*f*2.3)*13)*sl*ss(4,60,v)}
+  if(v>0&&v<45)v=45*Math.pow(v/45,1.5);o[i]=v}
+ say(.86,'Building the airfield');const rw=field(o,n);
+ const nm=new Uint8Array(n*n*4);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=y*n+x,X0=Math.max(0,x-1),X1=Math.min(n-1,x+1),Y0=Math.max(0,y-1),Y1=Math.min(n-1,y+1);
+  const gx=(o[y*n+X0]-o[y*n+X1])/(2*cell),gz=(o[Y0*n+x]-o[Y1*n+x])/(2*cell),l=1/Math.sqrt(1+gx*gx+gz*gz);nm[i*4]=(gx*l*.5+.5)*255;nm[i*4+1]=(gz*l*.5+.5)*255;
+  const cv=(o[y*n+X0]+o[y*n+X1]+o[Y0*n+x]+o[Y1*n+x]-4*o[i])/cell;nm[i*4+2]=Math.max(0,Math.min(255,127-cv*120));nm[i*4+3]=255}
+ H1=new Float32Array(N1*N1);const hh=new Uint16Array(N1*N1);for(let y=0;y<N1;y++)for(let x=0;x<N1;x++){const i=2*y*n+2*x;const v=(o[i]+o[i+1]+o[i+n]+o[i+n+1])/4;H1[y*N1+x]=v;hh[y*N1+x]=half(v)}
+ const C=32,q=n/C,mm=new Float32Array(C*C*2);for(let j=0;j<C;j++)for(let i=0;i<C;i++){let a=1e9,b=-1e9;for(let y=j*q;y<(j+1)*q;y+=2)for(let x=i*q;x<(i+1)*q;x+=2){const v=o[y*n+x];if(v<a)a=v;if(v>b)b=v}mm[(j*C+i)*2]=a;mm[(j*C+i)*2+1]=b}
+ const s=bake(m.sun);postMessage({t:'world',h:o,hh,nm,s,n2,n3,mm,rw},[o.buffer,hh.buffer,nm.buffer,s.buffer,n2.buffer,n3.buffer,mm.buffer])};
+</script>

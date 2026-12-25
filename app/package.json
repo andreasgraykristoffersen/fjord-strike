@@ -1,0 +1,51 @@
+{
+ "name": "fjord-strike",
+ "productName": "Fjord Strike",
+ "version": "1.2.0",
+ "description": "3D jet combat game",
+ "author": "Fjord Strike",
+ "private": true,
+ "main": "main.js",
+ "devDependencies": {
+  "@fontsource/b612": "5.3.1",
+  "@fontsource/b612-mono": "5.3.1",
+  "@fontsource/saira-extra-condensed": "5.3.1",
+  "electron": "45.8.2",
+  "electron-builder": "26.18.0",
+  "three": "0.170.0"
+ },
+ "build": {
+  "appId": "local.fjordstrike",
+  "productName": "Fjord Strike",
+  "files": [
+   "main.js",
+   "preload.js",
+   "www/**/*",
+   "!node_modules/**/*"
+  ],
+  "electronLanguages": [
+   "en-US"
+  ],
+  "directories": {
+   "output": "../dist"
+  },
+  "compression": "normal",
+  "npmRebuild": false,
+  "win": {
+   "target": [
+    {
+     "target": "portable",
+     "arch": [
+      "x64"
+     ]
+    }
+   ],
+   "icon": "build/icon.png"
+  },
+  "portable": {
+   "artifactName": "Fjord Strike.exe",
+   "splashImage": "build/splash.bmp",
+   "unpackDirName": "FjordStrikeGame"
+  }
+ }
+}

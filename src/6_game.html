@@ -1,0 +1,194 @@
+/* ---------- aircraft ---------- */
+const fw=q=>V3(0,0,-1).applyQuaternion(q),lq=new THREE.Quaternion(),dq=new THREE.Quaternion(),X1=V3(1,0,0),Y1=V3(0,1,0),up0=V3(0,1,0);
+class Plane{constructor(m,foe){this.j=makeJet(m);this.foe=foe;this.pos=V3();this.q=new THREE.Quaternion();this.w=V3();this.vel=V3();this.f=V3(0,0,-1);this.speed=260;this.hp=100;this.thr=.6;this.ab=0;this.G=1;this.alive=true;this.rate=V3(1,.3,3.6);this.eng=.7;this.fuel=1;this.gp=0;this.fp=0;this.bk=0;this.spin=0;this.agl=999;this.tr=[ribbon(.25,2.4,2.2,9),ribbon(.25,2.4,2.2,9)];this.ct=foe?ribbon(1.2,7,7,26):null;this.r=8}
+ // turn the nose toward a world direction the way a pilot does: roll, then pull
+ steer(aim,dt,roll=0){const l=tw.copy(aim).applyQuaternion(lq.copy(this.q).invert()),off=Math.acos(clamp(-l.z,-1,1));let p=clamp(l.y*5,-1,1),y=clamp(-l.x*4,-1,1);if(l.z>0)p=l.y>=-.15?1:-1;
+  const R=V3(1,0,0).applyQuaternion(this.q),U_=V3(0,1,0).applyQuaternion(this.q);let lev=U_.y<0?Math.sign(R.y||1):clamp(R.y*1.6,-1,1);let ag=clamp(Math.atan2(l.x,Math.abs(l.y)+.02)*1.5,-1,1);if(l.y<-.02&&off>.25)ag=clamp(Math.sign(l.x||1)*1.2,-1,1);
+  const k=smooth(.015,.2,off);let r=lerp(lev,ag,k);if(l.y<0&&off<.25)p*=.8;else if(l.y<0)p*=.55;if(roll){r=roll;y*=.4}
+  const au=clamp(this.speed/240,.55,1);this.w.x=lerp(this.w.x,p*this.rate.x*au,1-Math.exp(-5*dt));this.w.y=lerp(this.w.y,y*this.rate.y,1-Math.exp(-4*dt));this.w.z=lerp(this.w.z,-r*this.rate.z,1-Math.exp(-6*dt))}
+ move(dt){this.q.multiply(dq.setFromEuler(new THREE.Euler(this.w.x*dt,this.w.y*dt,this.w.z*dt))).normalize();this.f.set(0,0,-1).applyQuaternion(this.q);
+  const want=lerp(150,350,this.thr)+this.ab*190;this.speed+=((want-this.speed)*(this.ab>.1?.7:.42)-this.f.y*11-Math.abs(this.w.x)*this.speed*.055)*dt;this.speed=clamp(this.speed,95,620);
+  this.vel.lerp(tw.copy(this.f).multiplyScalar(this.speed),1-Math.exp(-3.6*dt));this.pos.addScaledVector(this.vel,dt);this.G=lerp(this.G,1+this.w.x*this.speed/9.8*.32,1-Math.exp(-6*dt))}
+ // real flight: wings make lift from the angle they meet the air, everything else follows from that.
+ // sx: stick right, sy: stick back (nose up), ru: rudder right, all -1..1; brake: air brake, or wheel brakes on the ground
+ real(dt,sx,sy,ru,brake){const n=Math.max(1,Math.ceil(dt/.008)),h=dt/n,D2R=Math.PI/180,X=V3(),Y=V3(),va=V3(),vb=V3(),ld=V3(),A=V3(),fh=V3();
+  this.cx=lerp(this.cx||0,sx,1-Math.exp(-11*dt));this.cy=lerp(this.cy||0,sy,1-Math.exp(-10*dt));this.cr=lerp(this.cr||0,ru,1-Math.exp(-7*dt));this.bk=lerp(this.bk||0,brake?1:0,1-Math.exp(-3*dt));
+  // turbines are heavy: they take seconds to reach full power
+  const go=this.fuel>0?this.thr:0;this.eng=clamp(this.eng+clamp(go-this.eng,-.34*dt,(.12+.30*this.eng)*dt),0,1);if(this.eng<.9||this.fuel<=0)this.ab=Math.min(this.ab,.0);
+  this.fuel=Math.max(0,this.fuel-dt*(lerp(.00022,.00105,this.eng)+this.ab*.0032));const mass=.82+.18*this.fuel;airAt(this.pos,windAt);sx=this.cx;sy=this.cy;ru=this.cr;
+  for(let i=0;i<n;i++){X.set(1,0,0).applyQuaternion(this.q);Y.set(0,1,0).applyQuaternion(this.q);this.f.set(0,0,-1).applyQuaternion(this.q);
+   const g=groundH(this.pos.x,this.pos.z),g0=Math.max(0,g),agl=this.pos.y-g0;va.copy(this.vel).sub(windAt);const V=va.length(),V1=Math.max(V,1),rho=Math.exp(-Math.max(0,this.pos.y)/9200),Q=.00155*V*V*rho/mass,mach=V/lerp(340,295,clamp(this.pos.y/11000,0,1)),slowK=smooth(5,24,V);
+   vb.copy(va).applyQuaternion(lq.copy(this.q).invert());const al=Math.atan2(-vb.y,Math.max(.5,Math.abs(vb.z))*(vb.z<0?1:-1))*slowK,be=Math.atan2(vb.x,Math.max(1,-vb.z))*slowK,aa=Math.abs(al);
+   // lift climbs with the angle of attack, tops out near 20 degrees, then breaks away
+   const st=smooth(.33,.47,aa),ge=smooth(15,2,agl),cl=(Math.sign(al)*(aa<.35?4.05*aa:lerp(1.42,.72,smooth(.35,.62,aa))*Math.cos(Math.min(aa,1.57))/.94)+.42*this.fp*(1-st))*(1+.10*ge);
+   const cd=.026+.12*cl*cl*(1-.4*ge)+.034*smooth(.88,1.1,mach)+1.5*st*Math.sin(aa)**2+.07*this.bk+.9*be*be+.028*this.gp+.05*this.fp;
+   const L=clamp(cl*Q,-9.81*5,9.81*10),th=(lerp(.28,7.2,this.eng)*(1-this.ab)+13.5*this.ab)*Math.pow(rho,.72)/mass*(this.fuel>0?1:0);
+   A.copy(this.f).multiplyScalar(th).addScaledVector(va,-cd*Q/V1);if(V>3){ld.crossVectors(X,va).normalize();A.addScaledVector(ld,L)}A.addScaledVector(X,-clamp(be*1.6*Q,-25,25));A.y-=9.81;
+   // wheels: springs, brakes and tyre grip
+   const comp=2.05-agl,on=this.gp>.95&&g>0&&comp>0;let load=0;
+   if(on){if(!this.gnd){this.gnd=true;this.ev={sink:-this.vel.y,bank:Math.asin(clamp(X.y,-1,1)),nose:Math.asin(clamp(this.f.y,-1,1)),v:this.vel.length()}}
+    const N=clamp(comp*150-this.vel.y*13,0,90);load=Math.min(1,N/9.81);A.y+=N;if(comp>.55){this.pos.y=g0+1.5;this.vel.y=Math.max(0,this.vel.y)}
+    fh.copy(this.f).setY(0).normalize();const vf=this.vel.dot(fh),tar=onTar(rwLoc(this.pos));const mu=((tar?.16:.95)+(brake?5.6:0)+(this.thr<.03&&Math.abs(vf)<1?2:0))*load;A.addScaledVector(fh,-Math.sign(vf)*Math.min(Math.abs(vf)/h,mu));
+    ld.set(-fh.z,0,fh.x);const vs=this.vel.dot(ld);A.addScaledVector(ld,-clamp(vs*9,-9,9)*load);this.rough=tar?0:smooth(3,40,V)}else if(comp<-.25)this.gnd=false;
+   // the stick asks for G, as in a modern jet; the wings may not be able to give it
+   const au=clamp(Q/(.00155*125*125),.03,1),lim=lerp(14,27,Math.max(0,sy))*D2R,want=clamp((Y.y+(sy>0?sy*8:sy*3.6))*9.81/Math.max(Q*4.05,.01)-.42*this.fp/4.05,-11*D2R,lim),path=(L-9.81*Y.y)/Math.max(V,30);
+   let tx_=path*clamp(V/60,0,1)+clamp((want-al)*3.6,-1.1,1.1)*au-(al-.2*Math.sign(al))*st*1.2;
+   // spins: a stalled wing that also slips sideways drops, and keeps going until the nose comes down
+   this.spin=clamp((this.spin||0)+(st*(ru*1.5+be*2.2+sx*.5)*1.1-(this.spin||0)*lerp(1.7,.22,st))*h,-1.5,1.5);
+   let tz=-sx*lerp(.25,3.7,au)*(1-st*.8)*(1-.35*smooth(.18,.4,aa))+be*1.1*au-ru*.10*au-this.spin*1.5+st*Math.sin(T*2.3)*.35,ty=-ru*.34*au-be*2.6*au-this.spin*1.1+sx*.05*au*aa*4,kx=lerp(2.2,5.5,au),ky=lerp(1.2,2.6,au),kz=lerp(1.5,4.2,au);
+   if(this.gnd&&load>.02){const nose=Math.asin(clamp(this.f.y,-1,1)),e=clamp(V/72,0,1);tx_=lerp(sy*e*e*.62-.17*(1-.8*e),tx_,smooth(.6,.05,load)*smooth(55,80,V)*(sy>.05?1:0));if(nose<=.004&&tx_<0)tx_=clamp(-nose*6,-.5,.5);if(nose>.21&&tx_>0)tx_=0;
+    tz=-X.y*6;const gs=clamp(ru+sx,-1,1);ty=-gs*Math.min(.55,V*.05)*lerp(1,.13,smooth(12,70,V));kx=9;ky=5;kz=10}
+   this.w.x=lerp(this.w.x,tx_,1-Math.exp(-kx*h));this.w.y=lerp(this.w.y,ty,1-Math.exp(-ky*h));this.w.z=lerp(this.w.z,tz,1-Math.exp(-kz*h));
+   this.q.multiply(dq.setFromEuler(new THREE.Euler(this.w.x*h,this.w.y*h,this.w.z*h))).normalize();this.vel.addScaledVector(A,h);this.pos.addScaledVector(this.vel,h);
+   this.aoa=al/D2R;this.slip=be;this.stall=V<25&&this.gnd?0:st;this.mach=mach;this.agl=agl;this.G=lerp(this.G,(L+load*9.81*(on?1:0))/9.81,1-Math.exp(-8*h));this.speed=this.gnd&&V<30?this.vel.length():V}
+  this.f.set(0,0,-1).applyQuaternion(this.q)}
+ show(dt){const j=this.j;j.g.position.copy(this.pos);j.g.quaternion.copy(this.q);j.st[0].rotation.x=clamp(-this.w.x*.28+this.w.z*.05,-.4,.4);j.st[1].rotation.x=clamp(-this.w.x*.28-this.w.z*.05,-.4,.4);
+  if(j.gear)j.gear(this.gp,this.fp,this.gnd?0:this.bk);const pw=this.foe||fly!='real'?this.thr:this.eng,a=.05+pw*.29+this.ab*.95;j.fm.uniforms.uA.value=a;for(const f of j.fl)f.scale.set(1,1,.9+pw*2.7+this.ab*6.5+rand(.3));
+  const g=smooth(3.2,7,Math.abs(this.G));for(let i=0;i<2;i++){tv.set(i?6.5:-6.5,.03,4.6).applyQuaternion(this.q).add(this.pos);this.tr[i].push(tv,this.alive?g*.62+.02:0)}if(this.ct){tv.set(0,0,9).applyQuaternion(this.q).add(this.pos);this.ct.push(tv,this.alive?.24:0)}
+  if(g>.45&&Math.random()<g*dt*70){tv.set(rand(-4.4,4.4),.7,rand(0,3.4)).applyQuaternion(this.q).add(this.pos);puff(tv,tw.copy(this.vel).multiplyScalar(.93),{l:.16,s0:1.1,s1:2.6,a:.42*g,c:.95,dr:.2})}
+  if(this.hp<45&&Math.random()<dt*34){tv.set(rand(-.6,.6),.3,5).applyQuaternion(this.q).add(this.pos);puff(tv,tw.copy(this.vel).multiplyScalar(.35),{l:rand(.9,1.8),s0:1.2,s1:7,a:.6,e:this.hp<22||!this.alive?2.4:0,c:.08,dr:1})}
+  const h=this.pos.y-Math.max(0,groundH(this.pos.x,this.pos.z));if(h<42&&groundH(this.pos.x,this.pos.z)<-1&&Math.random()<dt*70)puff(tv.set(this.pos.x-this.f.x*16+rand(-5,5),.5,this.pos.z-this.f.z*16+rand(-5,5)),V3(this.vel.x*.12+rand(-6,6),rand(10,24)*(1-h/50),this.vel.z*.12+rand(-6,6)),{l:rand(.8,1.7),s0:2,s1:rand(8,14),a:.6*(1-h/46),c:.85,dr:1,g:-13})}
+ remove(){const j=this.j;scene.remove(j.g);j.fm.dispose();for(const r of[...this.tr,this.ct])if(r)r.done=true}}
+
+/* moving air: steady wind that grows with height, gusts, and air pushed up or down by the slopes */
+function airAt(p,out){const g=groundH(p.x,p.z),g0=Math.max(0,g),agl=Math.max(0,p.y-g0),W=WIND.length(),t=T;out.copy(WIND).multiplyScalar(lerp(.65,1.5,smooth(0,1500,agl)));
+ const e=220,hx=(Math.max(0,groundH(p.x+e,p.z))-Math.max(0,groundH(p.x-e,p.z)))/(2*e),hz=(Math.max(0,groundH(p.x,p.z+e))-Math.max(0,groundH(p.x,p.z-e)))/(2*e),low=Math.exp(-agl/420);
+ out.y+=clamp((WIND.x*hx+WIND.z*hz)*1.3,-5,6)*low;const cl=smooth(1650,1950,p.y)*smooth(3400,3000,p.y),am=(.25+W*.10)*(.35+low*(.7+2.2*Math.min(1,Math.hypot(hx,hz)))+cl*.9);
+ const u=p.x*.011+p.y*.017,v=p.z*.012-p.y*.013;out.x+=am*(Math.sin(u*1.3+t*1.1)+.6*Math.sin(v*2.9-t*2.3));out.z+=am*(Math.sin(v*1.7-t*.9)+.6*Math.sin(u*3.1+t*1.9));out.y+=am*(Math.sin(u*2.1+v*1.4+t*.7)+.7*Math.sin(u*4.3-v*3.7+t*2.9)+.4*Math.sin(v*9.1+u*7+t*5));return out}
+
+/* ---------- wreckage ---------- */
+let debris=[],shard=[],wreckLead=null;const mI=new THREE.Matrix4(),sI=V3();
+function breakUp(o,mat_,vel,mine){const near=o.pos.distanceTo(camera.position);if(!mine&&near>4200)return;const gnd=Math.max(0,groundH(o.pos.x,o.pos.z)),low=o.pos.y-gnd<9;const base=vel.clone();if(low){base.multiplyScalar(.42);base.y=Math.abs(base.y)*.3+16}
+ for(const c of PIECES){if(!mine&&/^(stab|canopy)/.test(c.name))continue;const m=new THREE.Mesh(c.g,c.mt=='can'?M_can:c.mt=='noz'?M_noz:M_wreck.get(mat_));m.castShadow=m.receiveShadow=true;m.quaternion.copy(o.q);m.position.copy(c.c).applyQuaternion(o.q).add(o.pos);if(low)m.position.y=Math.max(m.position.y,gnd+1.5);scene.add(m);
+  const out=c.c.clone().multiplyScalar(mine?1.9:4.2).applyQuaternion(o.q);out.y+=mine?rand(1,5):rand(2,13);const big=/nose|mid|rear|tail|wing/.test(c.name),v=base.clone().multiplyScalar(mine?rand(.985,1.015):rand(.86,1.05)).add(out).add(V3(rand(-3,3),rand(-2,4),rand(-3,3)));
+  const d={m,v,ax:V3(rand(-1,1),rand(-1,1),rand(-1,1)).normalize(),w:big?rand(1.1,2.8):rand(2.5,7),l:mine?16:6,big,burn:big?rand(4,11):rand(0,2.4),r:c.r,rest:false,t:rand(.2,.7),mine,dr:/wing|fin|stab|tip/.test(c.name)?.27:.2};debris.push(d);if(mine&&c.name=='mid')wreckLead=d}
+ for(let i=0;i<(mine?80:26);i++){const d=V3(rand(-1,1),rand(-.6,1),rand(-1,1)).normalize().multiplyScalar(rand(8,62));shard.push({p:o.pos.clone(),v:d.add(base),q:new THREE.Quaternion().random(),ax:V3(rand(-1,1),rand(-1,1),1).normalize(),w:rand(5,20),s:rand(.12,.55),l:rand(2.5,7)})}if(shard.length>SHN)shard.splice(0,shard.length-SHN)}
+function stepDebris(dt){for(const d of debris){d.l-=dt;const p=d.m.position;if(!d.rest){d.v.y-=20*dt;d.v.multiplyScalar(Math.exp(-d.dr*dt));p.addScaledVector(d.v,dt);d.m.quaternion.premultiply(dq.setFromAxisAngle(d.ax,d.w*dt));const g=groundH(p.x,p.z);
+   if(g<0){if(p.y<.2&&!d.wet){d.wet=true;splash(p,d.big?1.15:.5);d.v.multiplyScalar(.12);d.w*=.2;d.burn=0;if(d.mine&&d.big)snd.nz(.7,'lowpass',1500,200,.5)}if(d.wet){d.v.y=Math.max(d.v.y,-3.2);d.v.y+=17*dt;if(p.y<-d.r-3)d.l=Math.min(d.l,0)}}
+   else if(p.y<g+d.r*.32){p.y=g+d.r*.32;const h=Math.abs(d.v.y);if(h>9){for(let i=0;i<(d.big?9:4);i++)puff(p,V3(rand(-9,9),rand(3,14),rand(-9,9)).addScaledVector(d.v,.18),{l:rand(1.2,2.8),s0:1.5,s1:rand(5,11),a:.55,c:[.27,.22,.16],dr:1.6,g:-2});for(let i=0;i<6;i++)streak(p,V3(rand(-25,25),rand(5,35),rand(-25,25)).addScaledVector(d.v,.4),{l:rand(.3,.8),len:3,w:.08,g:30,c:[13,6,1.5]});if(d.mine&&d.big){snd.boom(camera.position.distanceTo(p)+250,.45);shake=Math.max(shake,.25)}}
+    d.v.y=h*rand(.22,.4);d.v.x*=.66;d.v.z*=.66;d.w*=.6;if(d.v.lengthSq()<16){d.rest=true}}}
+  if(d.burn>0){d.burn-=dt;d.t-=dt*(d.rest?9:d.mine&&d.big?85:30);while(d.t<0){d.t+=1;const f=Math.min(1,d.burn/3);puff(tw.copy(p).add(V3(rand(-.5,.5),rand(0,.6),rand(-.5,.5))),V3(rand(-1.5,1.5),d.rest?rand(3,7):0,rand(-1.5,1.5)).addScaledVector(d.rest?V3():d.v,.62),{l:rand(.6,1.7)*(d.big?1.2:.7),s0:d.big?1.1:.5,s1:(d.big?6:2.6)*rand(.7,1.2),a:.34,e:rand(.5,1.15)*f,c:.07,dr:1.1,g:d.rest?3:1.5})}}}
+ debris=debris.filter(d=>{if(d.l<=0){scene.remove(d.m);if(d===wreckLead)wreckLead=null}return d.l>0});
+ let i=0;for(const s of shard){s.l-=dt;s.v.y-=20*dt;s.v.multiplyScalar(Math.exp(-.5*dt));s.p.addScaledVector(s.v,dt);const g=groundH(s.p.x,s.p.z);if(s.p.y<Math.max(0,g)){if(g<0){s.l=0}else{s.p.y=g+.05;s.v.multiplyScalar(.45);s.v.y=Math.abs(s.v.y)*.4;s.w*=.6}}s.q.premultiply(dq.setFromAxisAngle(s.ax,s.w*dt));if(s.l>0)shards.setMatrixAt(i++,mI.compose(s.p,s.q,sI.setScalar(s.s*Math.min(1,s.l))))}shard=shard.filter(s=>s.l>0);shards.count=i;shards.visible=i>0;shards.instanceMatrix.needsUpdate=true}
+function clearDebris(){debris.forEach(d=>scene.remove(d.m));debris=[];shard=[];wreckLead=null}
+
+/* ---------- game state ---------- */
+const PLAY={dog:{name:'Dogfight'},free:{name:'Free roam'}},FLY={easy:{name:'Easy'},real:{name:'Realistic'}},AT={rw:{name:'Runway'},air:{name:'In the air'}},FLIP={up:{name:'Nose up'},down:{name:'Nose down'}};let gm='dog',fly='easy',flip='up',from='rw';try{if(AT[localStorage.fs_from])from=localStorage.fs_from;if(PLAY[localStorage.fs_mode])gm=localStorage.fs_mode;if(FLY[localStorage.fs_fly])fly=localStorage.fs_fly;if(FLIP[localStorage.fs_flip])flip=localStorage.fs_flip}catch{}
+let mode='load',P=null,foes=[],mis=[],flares=[],wave=0,score=0,kills=0,best=0,T=0,slow=1,slowT=0,msg='',msgT=0,feed=[],hitT=0,hurt=0,nextWave=0,combo=0,comboT=0;try{best=+localStorage.fs_best||0}catch{}
+const inp={yaw:0,pitch:0,rx:0,ry:0,gun:false,ab:false,k:{},locked:false,mx:0,my:0,cam:0,stick:null,sx:0,sy:0,tr:0};
+let gunT=0,mslN=4,mslT=0,flN=3,flT=0,tgt=null,lock=0,lockBeep=0,warnBeep=0,ammoHeat=0,overheat=false;
+const say=(t,s=3)=>{msg=t;msgT=s},aimDir=(o=V3())=>o.set(-Math.sin(inp.yaw)*Math.cos(inp.pitch),Math.sin(inp.pitch),-Math.cos(inp.yaw)*Math.cos(inp.pitch));
+function clearWorld(){clearDebris();foes.forEach(f=>f.remove());foes=[];mis.forEach(endMis);mis=[];flares=[];if(P){P.remove();P=null}}
+function newPlayer(){P=new Plane(M_us);addGear(P.j,M_us);P.eng=.6;P.hp=100;P.rate.set(1.12,.34,4.2);P.pos.set(600,1150,10800);P.speed=280;P.vel.set(0,0,-280);inp.yaw=0;inp.pitch=0;camera.position.set(600,1156,10830);camera.quaternion.identity();inp.sx=inp.sy=0;P.gl=0;P.stall=0;P.aoa=0;P.dist=0;P.time=0;if(fly=='real')P.thr=.7}
+function toRunway(){const h=2.02;rwPos(0,-1130,h,P.pos);P.q.setFromAxisAngle(Y1,-RW.a);P.f.copy(fw(P.q));P.vel.set(0,0,0);P.speed=0;P.thr=0;P.eng=0;P.gp=P.gt=1;P.fp=P.ft=.5;P.gnd=true;P.tip=1;inp.yaw=-RW.a;inp.pitch=0;camera.quaternion.copy(P.q);camera.position.set(0,5.2,21).applyQuaternion(P.q).add(P.pos)}
+function start(){clearWorld();newPlayer();P.gt=P.ft=0;P.tip=0;const rw=fly=='real'&&gm=='free'&&from=='rw';if(rw)toRunway();wave=0;score=0;kills=0;mslN=4;flN=3;tgt=null;lock=0;hurt=0;feed=[];nextWave=2.2;mode='play';if(inp.cam==1){P.j.g.visible=false;P.j.fl.forEach(f=>f.visible=false)}say(rw?(touch?'Hold Boost to take off':'Hold W for full power'):gm=='free'?'Free roam. The sky is yours.':'Bandits ahead. Good hunting.',3.5)}
+function spawnWave(){wave++;const n=Math.min(8,1+wave),ace=wave%3==0;for(let i=0;i<n;i++){const isA=ace&&i==0,e=new Plane(isA?M_ace:M_foe,true);e.ace=isA;e.hp=isA?190:60;e.max=e.hp;e.skill=clamp(.35+wave*.07+(isA?.3:0),.35,1);e.rate.set(lerp(.48,.95,e.skill),.25,lerp(2.2,3.6,e.skill));e.name=isA?'Ace':'Bandit';
+  const a=Math.atan2(-P.pos.x,-P.pos.z)+rand(-.6,.6),d=rand(4200,5600);e.pos.set(clamp(P.pos.x+Math.sin(a)*d+i*120,-11000,11000),0,clamp(P.pos.z+Math.cos(a)*d+i*90,-11000,11000));e.pos.y=Math.max(900,groundH(e.pos.x,e.pos.z)+500)+rand(800);e.q.setFromUnitVectors(V3(0,0,-1),V3().subVectors(P.pos,e.pos).setY(0).normalize());e.f.copy(fw(e.q));e.vel.copy(e.f).multiplyScalar(260);
+  e.st='hunt';e.t=0;e.mt=rand(9,16)-Math.min(6,wave*.6)+i*3;e.gt=0;e.jit=V3();foes.push(e)}
+ if(wave>1){P.hp=Math.min(100,P.hp+35);flN=3;mslN=4}say(ace?`Wave ${wave}. Enemy ace in the air.`:`Wave ${wave}. ${n} bandits.`,3)}
+/* terrain avoidance shared by the computer pilots */
+function avoid(e,aim){let worst=1e9;for(const t of[1.2,2.5,4,6]){const x=e.pos.x+e.vel.x*t,z=e.pos.z+e.vel.z*t,c=e.pos.y+e.vel.y*t-Math.max(0,groundH(x,z));worst=Math.min(worst,c-20*t)}if(worst<170){aim.y=Math.max(aim.y,lerp(1.5,.15,clamp(worst/170,0,1)));aim.normalize()}if(e.pos.y>3900)aim.y=Math.min(aim.y,-.15);if(Math.hypot(e.pos.x,e.pos.z)>12500){aim.x=lerp(aim.x,-e.pos.x/12500,.7);aim.z=lerp(aim.z,-e.pos.z/12500,.7);aim.normalize()}return aim}
+function foeStep(e,dt){if(!e.alive){e.t-=dt;e.w.set(.25,.1,e.spin);e.speed=lerp(e.speed,210,dt);e.q.multiply(dq.setFromEuler(new THREE.Euler(e.w.x*dt,0,e.w.z*dt)));e.f.copy(fw(e.q));e.vel.y-=34*dt;e.pos.addScaledVector(e.vel,dt);e.show(dt);for(let i=0;i<2;i++)puff(e.pos,tw.copy(e.vel).multiplyScalar(.2),{l:rand(1.6,3.4),s0:2.5,s1:13,a:.75,e:rand(1.6,2.8),c:.06,dr:1.2,g:2});
+   const g=groundH(e.pos.x,e.pos.z);if(e.pos.y<Math.max(0,g)+4||e.t<0){const sea=g<0&&e.pos.y<6;boom(e.pos,V3(),sea?1:1.3);if(sea)splash(e.pos,1.6);breakUp(e,e.ace?M_ace:M_foe,e.vel);e.dead=true}return}
+ const to=V3().subVectors(P.pos,e.pos),d=to.length();to.divideScalar(d);const ang=e.f.angleTo(to);const chased=P.alive&&d<1700&&P.f.dot(to)<-.90&&e.f.dot(P.f)>.2;e.t-=dt;
+ if(e.st=='hunt'){if(d<480||(chased&&Math.random()<dt*1.5*e.skill)){e.st='break';e.t=rand(2.2,4.5);const s=Math.random()<.5?1:-1;e.dir=V3(-to.z*s,rand(-.35,.55),to.x*s).addScaledVector(e.f,.55).normalize();if(chased&&Math.random()<.3+e.skill*.4)dropFlares(e)}}
+ else if(e.t<0)e.st='hunt';
+ let aim;if(e.st=='hunt'){const L=V3().copy(P.pos).addScaledVector(P.vel,d/1300*e.skill);aim=L.sub(e.pos).normalize();if(!P.alive)aim.set(e.f.x,.05,e.f.z)}else{e.dir.applyAxisAngle(Y1,dt*.35);aim=e.dir.clone()}
+ avoid(e,aim);e.steer(aim,dt);e.thr=e.st=='break'?1:clamp(d/2500,.45,.9);e.ab=lerp(e.ab,(e.st=='break'||d>3800)&&e.skill>.45?.6:0,dt*2);e.move(dt);e.show(dt);
+ e.mt-=dt;const inbound=mis.filter(m=>m.t===P&&m.foe).length;if(P.alive&&e.mt<0&&ang<.24&&d<3400&&d>650&&inbound<(wave>4?2:1)){fire(e,P,true);e.mt=rand(13,20)-Math.min(6,wave*.6)}
+ e.gt-=dt;if(P.alive&&ang<.085&&d<1050){if(e.gt<-1.2)e.gt=rand(.5,1.1);if(e.gt>0){e.gs=(e.gs||0)-dt;if(e.gs<0){e.gs=.09;shoot(e,e.f.clone(),.016,true)}}}
+ if(e.pos.y<Math.max(0,groundH(e.pos.x,e.pos.z))+3)kill(e,'ground');
+ if(P.alive&&d<13){hurtP(60);kill(e,'ram')}}
+function shoot(o,dir,spread,foe){const p=tw.set(foe?0:.9,.35,-5).applyQuaternion(o.q).add(o.pos).clone();dir.x+=rand(-spread,spread);dir.y+=rand(-spread,spread);dir.z+=rand(-spread,spread);dir.normalize();const v=dir.multiplyScalar(1250).add(o.vel);
+ streak(p,v,{l:1.35,len:foe?20:26,w:foe?.13:.11,c:foe?[14,3.2,.8]:[13,8.2,2.6],g:6,b:(q,dt)=>{const ts=foe?(P&&P.alive?[P]:[]):foes;const s=q.v.length()*dt;for(const e of ts){if(!e.alive)continue;tw.subVectors(e.pos,q.p);const a=clamp(tw.dot(q.v)/q.v.length(),0,s);const dd=tw.lengthSq()-a*a*(a<s?1:0)-(a<s?0:2*a*(tw.dot(q.v)/q.v.length())-a*a);if(dd<(foe?64:150)){q.l=0;for(let i=0;i<5;i++)streak(e.pos,rv(60).clone().add(e.vel),{l:rand(.15,.4),len:3,w:.07,g:20,c:[12,7,2]});if(foe)hurtP(3.2);else{e.hp-=7;hitT=.12;if(Math.random()<.5)snd.hit();if(e.hp<=0)kill(e,'gun')}return}}
+  const g=groundH(q.p.x,q.p.z);if(q.p.y<Math.max(0,g)){q.l=0;puff(q.p,V3(0,g<0?16:7,0),{l:.9,s0:.6,s1:g<0?5:7,a:.6,c:g<0?.85:[.3,.25,.18],dr:1.5,g:-6})}}})}
+function fire(o,t,foe){const m={p:V3(0,-1,-1).applyQuaternion(o.q).add(o.pos),d:o.f.clone(),s:o.speed+60,t,foe,l:foe?8.5:10,a:0,rb:ribbon(.5,5.5,4.6,14),m:new THREE.Mesh(missileG,M_mis)};if(!foe){const h=o.j.mis.find(x=>x.visible)||o.j.mis[0];h.visible=false;m.p.copy(h.position).applyQuaternion(o.q).add(o.pos)}m.m.quaternion.copy(o.q);scene.add(m.m);mis.push(m);if(!foe||o.pos.distanceTo(camera.position)<900)snd.msl()}
+function endMis(m){scene.remove(m.m);m.rb.done=true;m.end=true}
+function misStep(m,dt){m.l-=dt;m.a+=dt;m.s=Math.min(m.s+(m.a>.15?700:0)*dt,m.foe?lerp(560,700,clamp(wave/8,0,1)):900);let tp=null,tv_=null;if(m.t){tp=m.t.pos;tv_=m.t.vel;if(m.t.alive===false)m.t=null}
+ if(m.t&&tp){const d=m.p.distanceTo(tp),L=V3().copy(tp);if(tv_)L.addScaledVector(tv_,Math.min(2,d/m.s));L.sub(m.p).normalize();const a=m.d.angleTo(L),r=(m.foe?1.02:2.0)*dt*smooth(.1,.5,m.a);if(a>1.75&&m.a>1)m.t=null;else if(a>1e-4)m.d.lerp(L,Math.min(1,r/a)).normalize();
+  const st=m.s*dt,cl=V3().subVectors(tp,m.p),al=clamp(cl.dot(m.d),0,st);if(cl.addScaledVector(m.d,-al).length()<(m.foe?11:15)){if(m.t.fl){boom(m.p,V3(),.5)}else if(m.t===P){boom(m.p,P.vel,.6);hurtP(36)}else{const e=m.t;e.hp-=120;hitT=.2;if(e.hp<=0)kill(e,'missile');else{boom(m.p,e.vel,.6);feedAdd('Hit')}}endMis(m);return}}
+ m.p.addScaledVector(m.d,m.s*dt);m.m.position.copy(m.p);m.m.quaternion.setFromUnitVectors(V3(0,0,-1),m.d);tv.copy(m.p).addScaledVector(m.d,-1.6);m.rb.push(tv,.62);if(m.a>.12)puff(tv,tw.copy(m.d).multiplyScalar(m.s*.8),{l:.09,s0:.9,s1:.5,a:1,e:4.2,c:0,dr:0});
+ if(m.l<0){endMis(m);return}const g=groundH(m.p.x,m.p.z);if(m.p.y<Math.max(0,g)){boom(m.p,V3(),.7);if(g<0)splash(m.p,1);endMis(m)}}
+function dropFlares(o){for(let i=0;i<7;i++){const f={fl:true,alive:true,pos:o.pos.clone(),vel:tw.set((i-3)*13,-14+rand(-6,6),30).applyQuaternion(o.q).add(o.vel).clone(),l:3.4};flares.push(f)}snd.nz(.5,'bandpass',1500,500,.35,0,1);for(const m of mis)if(m.t===o&&m.p.distanceTo(o.pos)<2600&&Math.random()<(o===P?.86:.4))m.t=flares[flares.length-1-(Math.random()*6|0)]}
+const feedAdd=t=>{feed.unshift({t,l:3});if(feed.length>4)feed.pop()};
+function kill(e,how){if(!e.alive)return;e.alive=false;const pts=how=='ground'?50:(e.ace?500:100)*(comboT>0?++combo:(combo=1));comboT=7;score+=pts;kills++;feedAdd(`${e.name} down  +${pts}${combo>1?`  x${combo}`:''}`);boom(e.pos,e.vel,how=='missile'?1.25:.85);if(tgt===e){tgt=null;lock=0}
+ e.spin=rand(-5,5);e.t=how=='missile'&&Math.random()<.5||how!='gun'&&how!='missile'?0:9;e.hp=0;if(e.t==0){e.dead=true;breakUp(e,e.ace?M_ace:M_foe,e.vel)}if(!foes.some(f=>f.alive)){slow=.3;slowT=1.1;nextWave=4.5;say(`Wave ${wave} cleared`,3);P.fuel=Math.min(1,P.fuel+.3)}}
+function hurtP(n){if(!P.alive||mode!='play')return;P.hp-=n*lerp(.5,1,clamp((wave-1)/5,0,1));hurt=Math.min(1,hurt+n/28);shake=Math.max(shake,Math.min(1.4,n/16));if(n>10)snd.nz(.4,'lowpass',900,80,1.2);else snd.hit();if(P.hp<=0)die('Shot down')}
+function die(why){if(!P.alive)return;P.alive=false;P.hp=0;boom(P.pos,V3().copy(P.vel).multiplyScalar(.3),.85);breakUp(P,M_us,P.vel.clone().multiplyScalar(.5),true);dF.copy(P.pos);dO.subVectors(camera.position,P.pos);if(inp.cam==1)dO.copy(P.f).multiplyScalar(-14).setY(6);inp.cam=0;if(groundH(P.pos.x,P.pos.z)<0&&P.pos.y<12)splash(P.pos,2);P.j.g.visible=false;snd.quiet();slow=.28;slowT=2;mode='dying';P.t=5;P.why=why;const nb=score>best;if(nb){best=score;try{localStorage.fs_best=best}catch{}}P.nb=nb}
+
+/* ---------- each frame ---------- */
+const camQ=new THREE.Quaternion(),m4=new THREE.Matrix4();let fov=62;
+function realStep(dt){const k=inp.k,fl=flip=='up'?1:-1;P.time+=dt;
+ // the mouse holds a stick that slowly springs back to the middle
+ if(inp.locked){const c=Math.exp(-1.15*dt);inp.sx*=c;inp.sy*=c}else if(inp.mouse&&!inp.stick){inp.sx=inp.mx;inp.sy=-inp.my*fl}else{inp.sx*=Math.exp(-4*dt);inp.sy*=Math.exp(-4*dt)}
+ let x=clamp(inp.sx+(k.ArrowRight?1:0)-(k.ArrowLeft?1:0)+inp.rx,-1,1),y=clamp(inp.sy+((k.ArrowUp?1:0)-(k.ArrowDown?1:0))*fl+inp.ry,-1,1);const ru=(k.KeyD?1:0)-(k.KeyA?1:0);
+ P.sx=x;P.sy=y;x=x*(.45+.55*Math.abs(x));y=y*(.45+.55*Math.abs(y));
+ // gear and flaps take time to move
+ P.gp=clamp(P.gp+clamp(P.gt-P.gp,-dt*.42,dt*.42),0,1);P.fp=clamp(P.fp+clamp(P.ft-P.fp,-dt*.4,dt*.4),0,1);
+ // too many Gs drain the blood from the pilot's head
+ P.gl=clamp(P.gl+(P.G>6.2?(P.G-6.2)*.115:P.G<-2.4?.3:-.42)*dt,0,1);if(P.gl>.85)y*=.45;
+ P.thr=clamp(P.thr+((k.KeyW?1:0)-(k.KeyS?1:0)+inp.tr)*dt*.7,0,1);P.brake=!!k.KeyS&&P.thr<=0;const ab=inp.ab||k.ShiftLeft||k.ShiftRight;if(ab)P.thr=Math.min(1,P.thr+dt*1.5);P.ab=lerp(P.ab,ab&&P.eng>.9?1:0,1-Math.exp(-3*dt));
+ P.real(dt,x,y,ru,P.brake);groundCrew(dt);P.dist+=P.speed*dt;inp.yaw=Math.atan2(-P.f.x,-P.f.z);inp.pitch=Math.asin(clamp(P.f.y,-1,1));
+ if(P.stall>.25){shake=Math.max(shake,.32*P.stall);P.sh=(P.sh||0)-dt;if(P.sh<0){snd.bp(420,.12,.12);P.sh=.24}}else if(P.G>5)shake=Math.max(shake,(P.G-5)*.035);
+ if(Math.hypot(P.pos.x,P.pos.z)>14500&&msgT<-6)say('Only open sea out here. Turn back for land.',3)}
+/* touchdown, taxi, refuelling, and short hints for the first take-off */
+function groundCrew(dt){const l=rwLoc(P.pos);
+ if(P.ev){const e=P.ev;P.ev=null;if(Math.abs(e.bank)>.19)return die('Wing hit the ground');if(e.nose<-.07)return die('Nose hit the ground');if(e.sink>6.2)return die('Landed too hard');
+  const s=V3(200,0,0),sl=Math.abs(groundH(P.pos.x+40,P.pos.z)-groundH(P.pos.x-40,P.pos.z))/80+Math.abs(groundH(P.pos.x,P.pos.z+40)-groundH(P.pos.x,P.pos.z-40))/80;if(sl>.14)return die('Rough ground');
+  if(e.v>25){snd.nz(.35,'bandpass',2600,900,.5,0,3);shake=Math.max(shake,clamp(e.sink*.16,.1,.9));for(const x of[-1.4,1.4])for(let i=0;i<9;i++)puff(tv.set(x,-1.9,2).applyQuaternion(P.q).add(P.pos),V3(rand(-2,2),rand(.5,3),rand(-2,2)).addScaledVector(P.vel,.25),{l:rand(.7,1.6),s0:.6,s1:rand(3,6),a:.42,c:.78,dr:1.4,g:1});if(P.air>8){say(e.sink<1.3?'Butter. Perfect landing.':e.sink<3?'Good landing.':'Hard landing.',3);P.land=(P.land||0)+1}}P.air=0}
+ if(P.gnd){if(P.rough>.1)shake=Math.max(shake,P.rough*.3);if(P.rough>.8&&P.speed>70)return die('Rough ground');const sl=groundH(P.pos.x+P.f.x*30,P.pos.z+P.f.z*30)-groundH(P.pos.x,P.pos.z);if(sl>5&&P.speed>8)return die('Hit a slope');
+  // buildings
+  if(l.c>262&&l.c<312&&Math.abs(l.s)<300&&P.speed>4)return die('Hit a building');
+  if(P.speed<1.5&&P.thr<.05&&onTar(l)){P.st_=(P.st_||0)+dt;if(P.st_>1.5&&(P.fuel<.97||P.hp<100||mslN<4||flN<3)){P.fuel=1;P.hp=100;mslN=4;flN=3;P.j.mis.forEach(m=>m.visible=true);say('Refuelled, repaired, rearmed.',3);snd.bp(900,.1,.1)}}else P.st_=0;
+  if(P.tip==1&&P.speed>66){P.tip=2;say(touch?'Pull the stick up gently':'Pull the nose up gently',3)}}
+ else{P.air=(P.air||0)+dt;if(P.tip&&P.tip<3&&P.agl>35){P.tip=3;say(touch?'Tap Gear to raise the wheels':'Press G: wheels up',3.5)}if(P.tip==3&&P.gt==0){P.tip=4;P.ft=0}
+  if(P.gt>.5&&P.speed>175&&msgT<-3&&P.tip!=3)say('Too fast for the wheels. Slow down or press G.',2.5)}
+ if(l.c>262&&l.c<310&&Math.abs(l.s)<300&&P.pos.y<RW.y+(Math.abs(l.s+200)<9?33:12))die('Hit a building');
+ if(P.fuel<=0&&!P.dry){P.dry=1;say('Out of fuel. Glide to the runway.',5)}else if(P.fuel<.15&&!P.low){P.low=1;say('Fuel low. Land to refuel.',4)}if(P.fuel>.5)P.low=P.dry=0}
+function gearKey(){if(mode!='play'||fly!='real'||P.gnd)return;P.gt=P.gt>.5?0:1;feedAdd(P.gt?'Wheels down':'Wheels up');snd.nz(2.2,'bandpass',320,260,.35,0,2)}
+function flapKey(){if(mode!='play'||fly!='real')return;P.ft=P.ft>.9?0:P.ft>.4?1:.5;feedAdd(['Flaps up','Flaps half','Flaps full'][P.ft*2]);snd.nz(1.1,'bandpass',420,380,.22,0,3)}
+function easyStep(dt){const k=inp.k,ax=(k.ArrowRight?1:0)-(k.ArrowLeft?1:0)+inp.rx,ay=(k.ArrowUp?1:0)-(k.ArrowDown?1:0)+inp.ry;inp.yaw-=ax*dt*1.25;inp.pitch=clamp(inp.pitch+ay*dt*1.05,-1.35,1.35);
+ if(!inp.locked&&inp.mouse&&!inp.stick){const dz=v=>Math.sign(v)*Math.max(0,Math.abs(v)-.06);inp.yaw-=dz(inp.mx)*dt*1.9;inp.pitch=clamp(inp.pitch-dz(inp.my)*dt*1.5,-1.35,1.35)}
+ P.time+=dt;P.dist+=P.speed*dt;const rr=Math.hypot(P.pos.x,P.pos.z);if(rr>(gm=='free'?17000:13200)){const w=Math.atan2(P.pos.x,P.pos.z);let d=((w-inp.yaw+Math.PI)%(6.2832)+6.2832)%6.2832-Math.PI;inp.yaw+=clamp(d,-1,1)*dt*1.8;if(msgT<.2)say(gm=='free'?'Only open sea out here. Turning back.':'Leaving the combat area. Turning back.',.6)}if(P.pos.y>5200)inp.pitch=Math.min(inp.pitch,lerp(inp.pitch,-.2,dt*2));
+ P.thr=clamp(P.thr+((k.KeyW?1:0)-(k.KeyS?1:0)+inp.tr)*dt*.8,0,1);const ab=inp.ab||k.ShiftLeft||k.ShiftRight;P.ab=lerp(P.ab,ab?1:0,1-Math.exp(-5*dt));
+ P.steer(aimDir(),dt,(k.KeyD?1:0)-(k.KeyA?1:0));P.move(dt)}
+function playerStep(dt){const k=inp.k;if(fly=='real')realStep(dt);else easyStep(dt);
+ // targeting: the enemy closest to the centre of view
+ let bs=.62,bt=null;for(const e of foes){if(!e.alive)continue;tw.subVectors(e.pos,P.pos);const d=tw.length(),a=P.f.angleTo(tw)+d/26000-(e===tgt?.12:0);if(d<9000&&a<bs){bs=a;bt=e}}if(bt!==tgt){tgt=bt;lock=0}
+ if(tgt){tw.subVectors(tgt.pos,P.pos);const d=tw.length(),a=P.f.angleTo(tw);if(a<.27&&d<5200&&mslN>0){const o=lock;lock=Math.min(1,lock+dt/.95);lockBeep-=dt;if(lock<1&&lockBeep<0){snd.bp(880,.045,.09);lockBeep=.16}if(o<1&&lock>=1)snd.bp(1420,.3,.09);else if(lock>=1&&lockBeep<-.9){snd.bp(1420,.12,.05);lockBeep=0}}else lock=Math.max(0,lock-dt*1.6)}
+ gunT-=dt;const g=(inp.gun||k.Space)&&!overheat;ammoHeat=clamp(ammoHeat+(g?.26:-.42)*dt,0,1);if(ammoHeat>=1)overheat=true;if(ammoHeat<.35)overheat=false;
+ while(g&&gunT<0){gunT+=.045;const d=P.f.clone();if(tgt){const L=lead(tgt).sub(P.pos).normalize();if(L.angleTo(d)<.055)d.lerp(L,.75).normalize()}shoot(P,d,.0028,false);puff(tw.set(.95,.4,-5.6).applyQuaternion(P.q).add(P.pos),P.vel,{l:.05,s0:.5,s1:1.3,a:.9,e:3.4,c:0,dr:0});snd.gun();shake=Math.max(shake,.16)}if(gunT<0)gunT=0;
+ if(mslN<4){mslT+=dt;if(mslT>3.4){mslT=0;mslN++;const h=P.j.mis.find(x=>!x.visible);if(h)h.visible=true}}else mslT=0;if(flN<3){flT+=dt;if(flT>9){flT=0;flN++}}
+ const gh=groundH(P.pos.x,P.pos.z);if(P.alive&&P.pos.y<Math.max(0,gh)+(fly=='real'?(P.gp>.95&&gh>0?.9:1.15):2.2))die(gh<0?'Hit the water':'Hit the ground');
+ if(!P.alive)return;snd.fly(fly=='real'?P.eng:P.thr,P.speed,P.ab,smooth(120,10,P.pos.y-Math.max(0,gh)));
+ const inb=mis.filter(m=>m.t===P);if(inb.length){warnBeep-=dt;if(warnBeep<0){const d=Math.min(...inb.map(m=>m.p.distanceTo(P.pos)));snd.bp(1950,.05,.16);warnBeep=clamp(d/5200,.07,.4)}}}
+function lead(e){const L=V3().copy(e.pos);for(let i=0;i<2;i++){const t=L.distanceTo(P.pos)/1250;L.copy(e.pos).addScaledVector(tw.subVectors(e.vel,P.vel),t)}return L}
+function fireP(){if(mode!='play'||!P.alive||mslN<1)return;if(!tgt||lock<1){feedAdd('No lock');return}fire(P,tgt,false);mslN--;lock=.45}
+function flareP(){if(mode!='play'||!P.alive||flN<1)return;flN--;dropFlares(P)}
+function camStep(dt){const a=aimDir(),r=V3(1,0,0).applyQuaternion(P.q),u=V3(0,1,0).applyQuaternion(P.q);
+ if(inp.cam==1){ // the pilot's head sinks under G and sways a little against the turn
+  P.hd??=V3();P.hd.lerp(tw.set(clamp(P.w.z*.012-(P.slip||0)*.12,-.05,.05),clamp(-(P.G-1)*.0075,-.055,.03),clamp(-P.ab*.02,-.03,.03)),1-Math.exp(-6*dt));camera.quaternion.copy(P.q).multiply(dq.setFromEuler(new THREE.Euler(clamp(P.w.x*.05,-.05,.05)-.02,0,clamp(-P.w.z*.012,-.04,.04))));camera.position.copy(P.hd).multiplyScalar(4).add(EYE).applyQuaternion(P.q).add(P.pos)}
+ else if(fly=='real'){
+  // chase camera that rolls and pulls with the jet, a moment behind it
+  camQ.copy(P.q).multiply(dq.setFromAxisAngle(X1,-clamp(P.w.x,-1,1)*.10));camera.quaternion.slerp(camQ,1-Math.exp(-5.2*dt));const back=20.5+P.ab*4.5+smooth(150,480,P.speed)*3;
+  camera.position.set(0,5.2,back).applyQuaternion(camera.quaternion).add(P.pos);const g=Math.max(0,groundH(camera.position.x,camera.position.z))+2.5;if(camera.position.y<g)camera.position.y=g}
+ else{const look=V3().copy(a).lerp(P.f,.35).normalize();const upv=V3(0,1,0).lerp(u,.28).normalize();m4.lookAt(V3(),look,upv);camQ.setFromRotationMatrix(m4);camera.quaternion.slerp(camQ,1-Math.exp(-7*dt));const back=20.5+P.ab*4.5+smooth(200,520,P.speed)*3;
+  camera.position.set(0,5.5,back).applyQuaternion(camera.quaternion).add(P.pos);const g=Math.max(0,groundH(camera.position.x,camera.position.z))+2.5;if(camera.position.y<g)camera.position.y=g}
+ shake=Math.max(0,shake-dt*1.9);const s=shake+P.ab*.055+smooth(330,560,P.speed)*.05;{const q=inp.cam==1?.10:.55;camera.position.x+=rand(-s,s)*q;camera.position.y+=rand(-s,s)*q}camera.rotateZ(rand(-s,s)*.008);
+ fov=lerp(fov,(inp.cam==1?72:62)+(camera.aspect<1?16:0)+(inp.cam==1?0:P.ab*13+(P.speed-280)*.022),1-Math.exp(-3.5*dt))}
+/* after a crash the camera swings around the biggest piece of the wreck */
+const dF=V3(),dO=V3();function deathCam(dt){const k=wreckLead;if(k)dF.lerp(k.m.position,1-Math.exp(-9*dt));dO.applyAxisAngle(Y1,dt*.16);const L=dO.length(),want=k&&!k.rest?25:32;dO.multiplyScalar(lerp(L,want,1-Math.exp(-1.4*dt))/L);dO.y=lerp(dO.y,11,1-Math.exp(-1.2*dt));
+ camera.position.copy(dF).add(dO);const g=Math.max(0,groundH(camera.position.x,camera.position.z))+4;camera.position.y=Math.max(camera.position.y,g);camera.position.x+=rand(-shake,shake)*.6;camera.position.y+=rand(-shake,shake)*.6;m4.lookAt(camera.position,dF,up0);camera.quaternion.slerp(camQ.setFromRotationMatrix(m4),1-Math.exp(-10*dt));fov=lerp(fov,55,1-Math.exp(-2*dt))}
+let menuA=0,demoT=0;
+function menuStep(dt){demoT+=dt;const aim=V3(-Math.sin(demoT*.05+2.2),.02+Math.sin(demoT*.21)*.07,-Math.cos(demoT*.05+2.2)).normalize();avoid(P,aim);P.rate.set(.4,.2,1.2);P.steer(aim,dt);P.thr=.5;P.ab=.0;P.move(dt);P.show(dt);menuA+=dt*.045;const a=menuA+2.5;const w=innerWidth>760;
+ camera.position.set(Math.sin(a)*21,3.6+Math.sin(menuA*1.7)*2.4,Math.cos(a)*21).add(P.pos);const g=Math.max(0,groundH(camera.position.x,camera.position.z))+3;camera.position.y=Math.max(camera.position.y,g);camera.lookAt(P.pos);if(w){camera.rotateY(.12);camera.rotateX(.05)}else camera.rotateX(-.34);fov=w?54:66}
+function update(dt){fieldStep();if(slowT>0){slowT-=dt;dt*=slow}T+=dt;U.uT.value+=dt;
+ if(mode=='menu')menuStep(dt);else if(mode!='load'){
+  if(mode=='play')playerStep(dt);else if(mode=='dying'){P.t-=dt;deathCam(dt);shake=Math.max(0,shake-dt);if(P.t<0)gameOver()}else if(mode=='over')deathCam(dt);
+  for(const e of foes)foeStep(e,dt);foes=foes.filter(e=>{if(e.dead)e.remove();return!e.dead});for(const m of mis)if(!m.end)misStep(m,dt);mis=mis.filter(m=>!m.end);
+  for(const f of flares){f.l-=dt;f.vel.multiplyScalar(Math.exp(-1.3*dt));f.vel.y-=12*dt;f.pos.addScaledVector(f.vel,dt);puff(f.pos,tw.copy(f.vel).multiplyScalar(.4),{l:rand(.5,1.5),s0:1.3,s1:4.5,a:.7,e:4.6,c:.7,dr:1});if(f.l<0)f.alive=false}flares=flares.filter(f=>f.alive);
+  if(P.alive){P.show(dt);camStep(dt)}
+  comboT-=dt;if(mode=='play'&&gm!='free'&&!foes.some(f=>f.alive)&&(nextWave-=dt)<0)spawnWave()}
+ stepDebris(dt);stepPuffs(dt);stepStreaks(dt);for(const r of ribs)r.step_(dt);hitT-=dt;msgT-=dt;hurt=Math.max(0,hurt-dt*.9);for(const f of feed)f.l-=dt;feed=feed.filter(f=>f.l>0);
+ if(P){cockStep();shadStep();const s=shadeAt(P.pos);sunL.intensity=sunL.userData.i*lerp(.06,1,s);sunL.target.position.copy(P.pos);sunL.position.copy(U.uSun.value).multiplyScalar(40).add(P.pos)}
+ if(Math.abs(camera.fov-fov)>.01){camera.fov=fov;camera.updateProjectionMatrix()}F.uBoost.value=P&&mode=='play'?P.ab*.8:0;F.uHit.value=clamp(hurt+(P&&mode=='play'&&P.hp<30?.12+.08*Math.sin(T*6):0),0,1)}

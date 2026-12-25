@@ -1,0 +1,55 @@
+/* ---------- airfield: runway numbers, lights, buildings, wind ---------- */
+const WIND=V3(),windAt=V3();let fieldG=null,sockG=null,towerL=null;
+// world position from metres across and along the runway
+const rwPos=(c,s,y=0,o=V3())=>{const S=Math.sin(RW.a),C=Math.cos(RW.a);return o.set(RW.x+C*c+S*s,RW.y+y,RW.z+S*c-C*s)};
+const rwLoc=p=>{const S=Math.sin(RW.a),C=Math.cos(RW.a),x=p.x-RW.x,z=p.z-RW.z;return{c:x*C+z*S,s:x*S-z*C}};
+const onTar=l=>(Math.abs(l.c)<29&&Math.abs(l.s)<1260)||(Math.abs(l.c-150)<9&&Math.abs(l.s)<1200)||(Math.abs(l.c-205)<48&&Math.abs(l.s)<300)||(l.c>0&&l.c<150&&Math.min(Math.abs(Math.abs(l.s)-1188),Math.abs(Math.abs(l.s)-420))<9);
+/* sun shadow of any mesh, laid flat on the ground */
+const shadMat=()=>mat({uniforms:{uY:{value:0},uK:{value:1}},transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.ZeroFactor,blendDst:THREE.SrcColorFactor,blendEquation:THREE.AddEquation,stencilWrite:true,stencilFunc:THREE.EqualStencilFunc,stencilRef:0,stencilZPass:THREE.IncrementStencilOp,
+ vertexShader:COMMON+'precision highp sampler2D;'+HFN+`uniform float uY;varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);w.xz-=uSun.xz/max(uSun.y,.13)*max(w.y-uY,0.);w.y=hBil(w.xz)+.06+length(w.xyz-cameraPosition)*.0016;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+ fragmentShader:COMMON+`uniform float uK;varying vec3 vW;void main(){if(vW.y<.3)discard;float k=uK*cloudShade(vW)*texture2D(uS,wuv(vW.xz)).r;gl_FragColor=vec4(mix(vec3(1.),vec3(.30,.36,.50),k),1.);}`});
+/* landing gear, flaps and air brake */
+const M_leg=new THREE.MeshStandardMaterial({color:0xc4c8c8,roughness:.45,metalness:.5}),M_tyre=new THREE.MeshStandardMaterial({color:0x0c0c0d,roughness:.95}),M_well=new THREE.MeshStandardMaterial({color:0xd8d8d0,roughness:.7});
+const cyl=(r,h,x,y,z,ax='y',n=12,r2=r)=>{const g=new THREE.CylinderGeometry(r,r2,h,n);if(ax=='x')g.rotateZ(Math.PI/2);if(ax=='z')g.rotateX(Math.PI/2);return g.translate(x,y,z)},bxg=(w,h,d,x=0,y=0,z=0)=>new THREE.BoxGeometry(w,h,d).translate(x,y,z);
+function addGear(j,m){const G=[];const leg=(x,y,z,main,dir)=>{const p=new THREE.Group();p.position.set(x,y,z);const L=main?1.15:1.28,a=(g,ma)=>{const q=new THREE.Mesh(g,ma);q.castShadow=q.receiveShadow=true;p.add(q);return q},s=Math.sign(x);
+  a(merge(main?[cyl(.085,.75,0,-.35,0),cyl(.055,.7,0,-.85,0),cyl(.035,.95,0,-.45,.28,'y',8).rotateX(0),cyl(.05,.42,s*.16,-L,0,'x')]:[cyl(.07,.8,0,-.38,0),cyl(.045,.75,0,-.92,0),cyl(.035,.5,0,-L,0,'x'),cyl(.1,.09,0,-.62,-.1,'z',14)]),M_leg);
+  a(merge(main?[cyl(.42,.27,s*.27,-L,0,'x',26)]:[cyl(.3,.13,.15,-L,0,'x',22),cyl(.3,.13,-.15,-L,0,'x',22)]),M_tyre);a(merge(main?[cyl(.23,.29,s*.27,-L,0,'x',18)]:[cyl(.16,.14,.152,-L,0,'x',14),cyl(.16,.14,-.152,-L,0,'x',14)]),M_leg);
+  const door=a(bxg(main?.03:.03,.62,main?1.3:1.0,main?s*.42:.28,-.28,0),m);if(!main)a(bxg(.03,.62,1.0,-.28,-.28,0),m);p.dir=dir;j.g.add(p);G.push(p)};leg(-1.35,-.45,1.9,true,1);leg(1.35,-.45,1.9,true,1);leg(0,-.44,-5.1,false,-1);
+ const fl=[1,-1].map(s=>{const p=new THREE.Group();p.position.set(s*3.25,.0,4.72);p.rotation.y=s*.19;const q=new THREE.Mesh(bxg(2.4,.05,.85,0,0,.4),m);q.castShadow=true;p.add(q);j.g.add(p);return p});
+ const br=new THREE.Group();br.position.set(0,.86,1.3);{const q=new THREE.Mesh(bxg(.95,.05,1.5,0,0,.75),m);q.castShadow=true;br.add(q)}j.g.add(br);
+ j.gear=(g,f,b)=>{for(const p of G){p.visible=g>.03;p.rotation.x=p.dir*(1-smooth(0,1,g))*1.6}fl.forEach(p=>{p.visible=f>.02;p.rotation.x=f*.62});br.visible=b>.03;br.rotation.x=-b*.95};j.gear(0,0,0)}
+/* everything that stands on the airfield */
+function buildField(){fieldG=new THREE.Group();fieldG.position.set(RW.x,RW.y,RW.z);fieldG.rotation.y=-RW.a;scene.add(fieldG);
+ // inside the group: +x is right of the runway, -z is along it
+ {const c=document.createElement('canvas');c.width=1024;c.height=512;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,1024,512);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='800 430px "Saira Extra Condensed",Impact,sans-serif';const n=Math.round(RW.a*18/Math.PI)%36||36,m=(n+18)%36||36;[n,m].forEach((v,i)=>g.fillText(String(v).padStart(2,'0'),256+i*512,275));RW.n=n;const t=new THREE.CanvasTexture(c);t.anisotropy=8;U.uRn.value=t}
+ const wall=new THREE.MeshStandardMaterial({color:0x8d938f,roughness:.8,metalness:.15}),roof=new THREE.MeshStandardMaterial({color:0x5d6a66,roughness:.55,metalness:.5,side:THREE.DoubleSide}),dark=new THREE.MeshStandardMaterial({color:0x17191a,roughness:.9}),white=new THREE.MeshStandardMaterial({color:0xd9d8d0,roughness:.75}),red=new THREE.MeshStandardMaterial({color:0xb5321c,roughness:.7}),glass=new THREE.MeshStandardMaterial({color:0x1b2a30,roughness:.08,metalness:.7,emissive:0xffc98a,emissiveIntensity:.35}),lit=new THREE.MeshStandardMaterial({color:0x332211,emissive:0xffb060,emissiveIntensity:1.5});towerL=[glass,lit];
+ const S=[],add=(L,m)=>{const g=merge(L),x=new THREE.Mesh(g,m);x.frustumCulled=false;fieldG.add(x);S.push(g);return x};
+ // three arched hangars with parked jets
+ const arch=[],ends=[],fl=[],dk=[],li=[];for(const z of[-190,-70,50]){const X=286,R_=21,D=44;const sh=new THREE.CylinderGeometry(R_,R_,D,28,1,true,0,Math.PI);sh.rotateX(Math.PI/2);sh.rotateY(Math.PI/2);sh.scale(1,.62,1);sh.rotateZ(0);arch.push(sh.translate(X,0,z));
+  const e=new THREE.CircleGeometry(R_,28,0,Math.PI);e.scale(1,.62,1);e.rotateY(-Math.PI/2);ends.push(e.translate(X+D/2,0,z));const rim=new THREE.TorusGeometry(R_,.5,6,28,Math.PI);rim.scale(1,.62,1);rim.rotateY(Math.PI/2);ends.push(rim.translate(X-D/2,0,z));dk.push(bxg(D-1,.08,R_*2-1,X,.06,z));li.push(bxg(8,.25,.6,X-6,11.6,z),bxg(8,.25,.6,X-6,10.6,z-8),bxg(8,.25,.6,X-6,10.6,z+8))}
+ add(arch,roof);ends[0]&&add(ends,wall).material.side;wall.side=THREE.DoubleSide;add(dk,dark);add(li,lit);
+ // control tower, terminal, fuel tanks, huts
+ add([bxg(16,7,46,283,3.5,170),bxg(12,4,20,279,9,168),bxg(7,26,7,283,13,200),bxg(11,1.2,11,283,26.4,200),bxg(11.6,.8,11.6,283,32.2,200),bxg(9,5,14,281,2.5,-262),bxg(6,3.4,8,268,1.7,250)],white);
+ {const c=new THREE.CylinderGeometry(6.4,5.2,4.6,8);add([c.translate(283,29.4,200),bxg(.3,2.2,40,274.9,4.4,170),bxg(.2,1.4,17,272.9,9.4,168)],glass)}
+ add([cyl(4,8,300,4,-300,'y',22),cyl(4,8,300,4,-288,'y',22),cyl(4,8,300,4,-312,'y',22),cyl(.12,9,283,37,200),cyl(.08,6,281,35.6,202)],wall);
+ {const L=[];for(const z of[-270,-130,-10,110,240])L.push(cyl(.16,17,257,8.5,z),bxg(.7,.4,3.4,256.4,17,z));add(L,wall);const K=[];for(const z of[-270,-130,-10,110,240])K.push(bxg(.12,.3,3.1,256,16.85,z));add(K,lit)}
+ {const L=[];for(let i=0;i<6;i++)L.push(bxg(2.4,1.7,5,262+(i%3)*4,.95,86+(i/3|0)*8));add(L,red)}
+ // parked jets
+ for(const[x,z,a]of[[282,-190,-1.571],[282,50,-1.571],[226,-96,-1.2],[226,-66,-1.2]]){const g=new THREE.Group();for(const[ge,m]of[[G_body,M_us],[G_can,M_can],[G_dark,M_dark],[G_noz,M_noz],[G_stab[0],M_us,7],[G_stab[1],M_us,7]]){const q=new THREE.Mesh(ge,m);if(ge===G_stab[0]||ge===G_stab[1])q.position.z=7;g.add(q)}const j={g};addGear(j,M_us);j.gear(1,0,0);g.position.set(x,2.02,z);g.rotation.y=-a-Math.PI;fieldG.add(g);
+  const sg=new THREE.Mesh(G_body,FS_);sg.position.copy(g.position);sg.rotation.copy(g.rotation);sg.frustumCulled=false;sg.renderOrder=12;fieldG.add(sg)}
+ {const sh=new THREE.Mesh(merge(S.filter(g=>g.index)),FS_);sh.frustumCulled=false;sh.renderOrder=12;fieldG.add(sh)}FS_.uniforms.uY.value=RW.y;
+ // wind sock
+ {const p=new THREE.Mesh(cyl(.1,8,0,4,0),white);p.position.set(-48,0,760);fieldG.add(p);const q=p.clone();q.position.set(-48,0,-760);fieldG.add(q);sockG=[p,q].map(b=>{const h=new THREE.Group();h.position.set(0,7.8,0);for(let i=0;i<5;i++){const c=new THREE.Mesh(new THREE.CylinderGeometry(.62-i*.08,.70-i*.08,1,12,1,true).rotateX(-Math.PI/2).translate(0,0,.5+i),new THREE.MeshStandardMaterial({color:i%2?0xe8e4da:0xe2581e,roughness:.8,side:THREE.DoubleSide}));h.add(c)}b.add(h);return h})}
+ // lights: runway edge, ends, approach, taxiway, glide-slope (red/white)
+ const P_=[],C_=[],K_=[];const L=(c,s,y,col,k=0,d=0)=>{P_.push(c,y,-s);C_.push(...col);K_.push(k,d)};const W=[1,.86,.62],R=[1,.10,.05],Gr=[.12,1,.35],B=[.12,.3,1];
+ for(let s=-1200;s<=1200;s+=60)for(const c of[-26.5,26.5])L(c,s,.6,Math.abs(s)>890?[1,.62,.2]:W);for(let c=-24;c<=24;c+=4)for(const e of[-1,1]){L(c,e*1206,.6,R,0,e);L(c,e*1210,.6,Gr,0,-e)}
+ for(const e of[-1,1])for(let i=1;i<=14;i++){const s=e*(1210+i*30);if(rwOutH(0,s)<2)continue;for(const c of i==6?[-15,-11,-7,-3,0,3,7,11,15]:[-2,0,2])L(c,s,.9,W)}
+ for(let s=-1180;s<=1180;s+=60)for(const c of[139,161])if(!(c>150&&Math.abs(s)<305))L(c,s,.5,B);
+ for(const e of[-1,1])for(let i=0;i<4;i++)L(-e*-(36+i*9),e*850,.9,[1,1,1],i+1,e);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P_,3));g.setAttribute('aC',new THREE.Float32BufferAttribute(C_,3));g.setAttribute('aK',new THREE.Float32BufferAttribute(K_,2));
+ const pts=new THREE.Points(g,mat({uniforms:{uPx:F.uRes},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,vertexShader:COMMON+`uniform float uDay;uniform vec2 uPx;attribute vec3 aC;attribute vec2 aK;varying vec3 vC;void main(){vec4 w=modelMatrix*vec4(position,1.);vec3 v=cameraPosition-w.xyz;float d=length(v);vec2 l=rwl(cameraPosition.xz)-rwl(w.xz);vC=aC;float b=uDay;
+  if(aK.x>.5){float a=degrees(atan(v.y,length(v.xz)));vC=mix(vec3(1.,.07,.04),vec3(1.,.95,.88),smoothstep(-.04,.04,a-(1.8+aK.x*.48)));b=max(uDay,1.)*2.6;}if(abs(aK.y)>.5)b*=smoothstep(0.,40.,l.y*aK.y);
+  float s=uPx.y*.55/max(d,1.);b*=exp(-d*uHaze/14000.);gl_Position=projectionMatrix*viewMatrix*w;float m=max(s,1.9+1.2*step(.5,aK.x));gl_PointSize=min(m,26.);vC*=b*1.7*clamp(s/m*3.+.28,0.,1.);}`,fragmentShader:`varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vC*pow(max(0.,1.-r),1.6)*1.6,1.);}`}));pts.layers.set(1);pts.frustumCulled=false;fieldG.add(pts);fieldG.lights=pts;
+ const a=RW.a+Math.PI+rand(-.75,.75),v=rand(3,8);WIND.set(Math.sin(a)*-v*-1,0,Math.cos(a)*v*-1)}
+const FS_=shadMat();const rwOutH=(c,s)=>{const p=rwPos(c,s);return groundH(p.x,p.z)};
+function fieldStep(){if(!fieldG)return;const d=Math.hypot(camera.position.x-RW.x,camera.position.z-RW.z);for(const c of fieldG.children)c.visible=c===fieldG.lights?d<16000:d<9000;const w=Math.atan2(WIND.x,WIND.z);for(const h of sockG){h.rotation.y=w+RW.a+Math.sin(T*1.3)*.12;h.rotation.x=.12+Math.sin(T*2.1)*.05}const s=clamp(WIND.length()/8,.25,1);for(const h of sockG)h.rotation.x=(1-s)*.9;for(const m of towerL)m.emissiveIntensity=(m===towerL[1]?2.2:.5)*U.uDay.value}

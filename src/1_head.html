@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fjord Strike</title>
+<meta name="claude:search" content="Fjord Strike is a 3D jet fighter combat game played in the browser. The player flies a stealth fighter through eroded mountains, fjords and volumetric clouds, locks missiles, fires guns and drops flares against waves of enemy jets. Realistic lighting with golden hour, midday and dusk settings. Similar to Ace Combat or a dogfight flight simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612+Mono:wght@400;700&family=B612:wght@400;700&family=Saira+Extra+Condensed:wght@600;800&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f6f1e8;--soft:#d5cfc4;--hot:#ff6a2b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#10161d;color:var(--ink);font:16px/1.5 B612,Verdana,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{pointer-events:none}
+html{font-size:clamp(14.5px,min(1.25vw,2.22vh),44px)}
+.panel{position:fixed;inset:0;display:none;grid-template-columns:minmax(0,1fr) minmax(0,auto);grid-template-rows:auto 1fr auto;gap:1.2rem 3rem;padding:2.2vh 3vw 4vh;overflow-y:auto;touch-action:pan-y;
+ background:linear-gradient(180deg,rgba(8,12,18,.62),rgba(8,12,18,0) 46%,rgba(8,12,18,.12) 56%,rgba(8,12,18,.86))}
+.panel.on{display:grid}
+.panel>h1,.panel>h2{grid-column:1/-1}
+.lo{grid-row:3;align-self:end}.panel>dl{grid-row:3;grid-column:2;align-self:end}
+h1,h2{font-family:"Saira Extra Condensed",Impact,sans-serif;font-weight:800;margin:0;white-space:nowrap}
+h1{font-size:min(28vw,60vh);line-height:.86;letter-spacing:-.012em}
+h2{font-size:min(17vw,46vh);line-height:.88}
+p{margin:0;color:var(--ink);font-size:1.3rem;line-height:1.4;max-width:34em}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.9rem;align-items:center}
+.row>span{flex:0 0 6.4rem;font-size:1.05rem;color:var(--soft)}
+button{font:700 1.05rem B612,Verdana,sans-serif;min-height:max(44px,2.8rem);padding:0 1.1rem;border:0;border-radius:.2rem;background:rgba(246,241,232,.16);color:var(--ink);cursor:pointer}
+button:hover{background:rgba(246,241,232,.28)}
+button[aria-pressed=true]{background:var(--ink);color:#141a21}
+button.go{background:var(--hot);color:#1a0d05;font-size:1.9rem;min-height:4.6rem;padding:0 3.2rem}
+button.go:hover{background:#ff8550}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+dl{display:grid;grid-template-columns:auto auto;gap:.32rem 1.3rem;margin:0;font-size:1.1rem}
+dt{font-weight:700}dd{margin:0;color:var(--soft)}dl[hidden],dt[hidden],dd[hidden]{display:none}
+#load{background:linear-gradient(180deg,#1b2a3c,#54606c 48%,#c98a5a 70%,#1c1a1c)}
+#load .lo{grid-column:1/-1}
+#bar{height:1.1rem;background:rgba(8,12,18,.45);margin-top:1rem}
+#bar i{display:block;height:100%;width:0;background:var(--hot);transition:width .25s}
+.set{display:flex;flex-wrap:wrap;column-gap:1.6rem}.set .row{flex:0 0 auto;width:22.4rem;max-width:100%;flex-wrap:nowrap}.row[hidden]{display:none}.set .row>span{flex:0 0 5rem}.set button{padding:0 .95rem}
+#gloc{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,.25) 8%,#000 62%)}
+#touch{position:fixed;inset:0;display:none}
+#touch.on{display:block}
+#touch button[hidden]{display:none}#touch button{position:absolute;width:76px;height:76px;padding:0;border-radius:50%;font-size:13px;background:rgba(246,241,232,.18);touch-action:none}
+#stick{position:absolute;width:120px;height:120px;border-radius:50%;border:2px solid rgba(246,241,232,.35);left:28px;bottom:28px}
+#stick i{position:absolute;left:36px;top:36px;width:44px;height:44px;border-radius:50%;background:rgba(246,241,232,.4)}
+@media(max-width:700px){.panel{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto auto;padding:20px 18px}.panel>dl{grid-row:4;grid-column:1}.row>span{flex-basis:100%}button.go{min-height:58px;padding:0 34px}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas><canvas id="hud"></canvas>
+<div id="gloc"></div>
+<div id="touch"><div id="stick"><i></i></div>
+<button id="tG" style="right:24px;bottom:110px">Gun</button><button id="tM" style="right:112px;bottom:64px">Missile</button>
+<button id="tF" style="right:24px;bottom:198px">Flares</button><button id="tB" style="right:24px;bottom:22px">Boost</button>
+<button id="tL" hidden style="right:112px;bottom:152px">Gear</button><button id="tS" hidden style="right:200px;bottom:22px">Slow</button>
+<button id="tP" style="right:16px;top:16px;width:52px;height:52px">Pause</button></div>
+<section class="panel on" id="load"><h1>Fjord Strike</h1><div class="lo"><p id="msg">Loading the 3D engine</p><div id="bar"><i></i></div></div></section>
+<section class="panel" id="menu"><h1>Fjord Strike</h1><div class="lo">
+<p id="about"></p>
+<div class="row"><button class="go" id="fly">Fly</button><span id="best" style="flex:0 1 auto"></span></div>
+<div class="set"><div class="row" id="gm"><span>Mode</span></div><div class="row" id="fly_"><span>Flying</span></div><div class="row" id="tod"><span>Light</span></div><div class="row" id="qual"><span>Graphics</span></div><div class="row" id="from" hidden><span>Start</span></div><div class="row" id="flip" hidden><span>Mouse up</span></div></div></div>
+<dl id="keys"><dt>Mouse / arrows</dt><dd id="kS">Steer</dd><dt>W / S</dt><dd id="kT">Throttle</dd><dt>Left click / Space</dt><dd>Gun</dd><dt>Shift</dt><dd>Afterburner</dd><dt>Right click / E</dt><dd>Missile</dd><dt>A / D</dt><dd id="kR">Roll</dd><dt id="kG" hidden>G, V</dt><dd id="kGd" hidden>Wheels, flaps</dd><dt>F</dt><dd>Flares</dd><dt>C, M, P</dt><dd>Camera, mute, pause</dd></dl><dl id="tkeys" hidden><dt>Drag on the left</dt><dd>Steer</dd><dt>Buttons on the right</dt><dd>Gun, missile, flares, boost</dd></dl></section>
+<section class="panel" id="pause"><h2>Paused</h2><div class="lo"><div class="row"><button class="go" id="resume">Keep flying</button><button id="quit">Back to menu</button></div></div></section>
+<section class="panel" id="over"><h2 id="ot">Shot down</h2><div class="lo"><p id="os"></p><div class="row"><button class="go" id="again">Fly again</button><button id="tomenu">Back to menu</button></div></div></section>
