@@ -1,18 +1,22 @@
 # Fjord Strike
 
-A 3D jet game with real flight physics. Four planes, four maps, five missions and an aircraft carrier. The game builds its worlds itself every time it starts.
+A 3D jet game with real flight physics. Sixteen planes you can paint, online fights with friends, four maps, five missions and an aircraft carrier. The game builds its worlds itself every time it starts.
 
 ![Lined up on runway 36](pictures/takeoff.jpg)
 
 ## Play
 
-**Windows:** download `Fjord.Strike.exe` from [Releases](../../releases/latest) and double-click it. Nothing to install, and it works offline. The file is not signed, so Windows may show a warning the first time.
+**Windows:** download `Fjord.Strike.exe` from [Releases](../../releases/latest) and double-click it. Nothing to install, and everything except online play works offline. The file is not signed, so Windows may show a warning the first time.
 
 **Browser:** open `index.html` in Chrome or Edge. This needs an internet connection.
 
+![A painted Kite in the paint shop](pictures/paint.jpg)
+
 ## What you can do
 
-- **Dogfight:** hunt waves of enemy jets with a gun and missiles, and drop flares when they shoot back.
+- **Dogfight:** hunt waves of enemy jets with a gun and missiles. They shoot back, drop flares and turn away from your missiles.
+- **Online:** everyone against everyone, up to eight players. One makes a room and tells the others the five-letter code.
+- **Paint shop:** patterns, colours, finishes, a brush, 48 stickers and flags, your own text and your own pictures, on every plane.
 - **Missions:** fly through rings, destroy radar stations, sink warships, defend the airfield, or launch from the carrier and land on it again.
 - **Free roam:** no enemies, fly where you like.
 - **Easy flying:** point the mouse and the jet follows.
@@ -26,12 +30,32 @@ Realistic flying has lift and drag that depend on the wing's angle, stalls and s
 
 ## Planes
 
-| Plane | Good at |
+| Plane | What it is like |
 | --- | --- |
-| Raven | A bit of everything |
-| Swift | Small, light and quick to turn |
-| Arrow | Very fast, six missiles |
-| Ox | Slow and tough, big gun, eight missiles |
+| Raven | All-rounder. Good at everything. |
+| Swift | Small and light. Turns and rolls fastest, but few missiles and thin armour. |
+| Arrow | Delta wing. Fastest of all, six missiles, wide turns. |
+| Ox | Slow tank with a monster gun and eight missiles. Best against ships and bases. |
+| Talon | Wings point forward. Snaps around corners like nothing else. |
+| Pike | Big twin-engine fighter. Eight missiles and lots of armour. |
+| Kite | Sneaky canard jet. Fast, sharp nose, six missiles. |
+| Needle | A rocket with tiny wings. Very fast in a line, hates turning. |
+| Manta | One huge curved wing. Smooth, quick and steady. |
+| Ghost | Black flying wing. Enemies need longer to spot you. |
+| Stinger | Two tails and a gun nose. Easy to fly, hits hard. |
+| Comet | Classic old jet. Two missiles, big cannons, happy flyer. |
+| Dart | Tiny stunt jet. Hard to hit, spins like a top. |
+| Whale | Giant bomber with four engines and ten missiles. Turns like a bus. |
+| Wasp | Propeller fighter from long ago. Slow, but turns inside jets. |
+| Moth | Two wings, one propeller. Slowest of all, but so much fun. |
+
+Planes that crash into each other both take damage. The faster they meet, the worse it is.
+
+## Online play
+
+Pick **Online** in the menu, then **Make a room**, or type a code and press **Join**. The first to ten kills wins the round. The one who made the room decides the map and the flying mode, and the room closes when they leave. Everyone needs the same version of the game.
+
+Players connect straight to each other, so they can see each other's internet address: only share a code with people you know. The free [PeerJS](https://peerjs.com) service is used to find the room, and to pass traffic on when a direct connection is not possible. Windows may ask if the game can use the network the first time.
 
 ## Maps
 
@@ -84,4 +108,4 @@ The finished game ends up in `dist/`.
 
 ## Made with
 
-[three.js](https://threejs.org) (MIT), [Electron](https://www.electronjs.org) (MIT), and the fonts B612, B612 Mono and Saira Extra Condensed (SIL Open Font License). The land, trees, sea, clouds, jets and sounds are all made by code. Written with Claude Code.
+[three.js](https://threejs.org) (MIT), [PeerJS](https://peerjs.com) (MIT), [Electron](https://www.electronjs.org) (MIT), and the fonts B612, B612 Mono and Saira Extra Condensed (SIL Open Font License). The land, trees, sea, clouds, jets and sounds are all made by code. Written with Claude Code.
