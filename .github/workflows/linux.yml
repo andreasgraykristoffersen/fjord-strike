@@ -1,0 +1,53 @@
+# Downloads the newest Linux game from Releases and checks that it starts and flies on a real Linux computer.
+name: Linux test
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+  push:
+    paths: [test/**, .github/workflows/linux.yml]
+permissions:
+  contents: read
+jobs:
+  start:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download the game
+        run: |
+          curl -fsSL -o game.tar.gz "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/Fjord-Strike-Linux.tar.gz"
+          sha256sum game.tar.gz
+          tar xzf game.tar.gz
+          ls -l Fjord-Strike-Linux
+          ! ldd Fjord-Strike-Linux/fjord-strike | grep "not found"
+      - name: Install a screen that is not there
+        run: which xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+      - name: Start it as it comes
+        run: |
+          cd Fjord-Strike-Linux
+          timeout 20 xvfb-run -a -s "-screen 0 1280x720x24" ./fjord-strike > ../first.log 2>&1 && code=0 || code=$?
+          head -20 ../first.log
+          if [ $code = 124 ]; then echo "Starts without help"; else echo "Stopped by itself, code $code"; grep -qi sandbox ../first.log; fi
+      - name: Do what HOW TO PLAY.txt says about the sandbox
+        run: |
+          cd Fjord-Strike-Linux
+          sudo chown root:root chrome-sandbox
+          sudo chmod 4755 chrome-sandbox
+      - name: Start it and fly
+        run: |
+          cd Fjord-Strike-Linux
+          xvfb-run -a -s "-screen 0 1280x720x24" ./fjord-strike --remote-debugging-port=9222 --use-angle=swiftshader --enable-unsafe-swiftshader > ../game.log 2>&1 &
+          node "$GITHUB_WORKSPACE/test/start.js" 9222 "$GITHUB_WORKSPACE/shots" || (tail -30 "$GITHUB_WORKSPACE/game.log"; exit 1)
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ matrix.os }}
+          path: |
+            shots
+            *.log
