@@ -23,7 +23,7 @@ sudo chown root:root chrome-sandbox
 sudo chmod 4755 chrome-sandbox
 ```
 
-The Linux version is new and has not been tried on a real Linux PC yet. Please open an issue if it does not start.
+The Linux version is new. [An automatic test](../../actions/workflows/linux.yml) starts it and flies on Ubuntu 22.04 and 24.04, but without a real graphics card. Please open an issue if it does not start for you.
 
 **Browser:** open `index.html` in Chrome or Edge. This needs an internet connection.
 
