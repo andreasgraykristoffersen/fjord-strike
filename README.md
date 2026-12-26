@@ -1,6 +1,6 @@
 # Fjord Strike
 
-A 3D jet game with real flight physics. Sixteen planes you can paint, bend and bolt parts on, online fights with friends, four maps, five missions and an aircraft carrier. The game builds its worlds itself every time it starts.
+A 3D jet game with real flight physics. Sixteen planes you can paint, bend and bolt parts on, online fights with friends, four maps full of wild animals, six missions and an aircraft carrier. The game builds its worlds itself every time it starts.
 
 ![Lined up on runway 36](pictures/takeoff.jpg)
 
@@ -14,10 +14,11 @@ A 3D jet game with real flight physics. Sixteen planes you can paint, bend and b
 
 ## What you can do
 
-- **Dogfight:** hunt waves of enemy jets with a gun and missiles. They shoot back, drop flares and turn away from your missiles.
+- **Dogfight:** hunt waves of enemy jets with a gun and missiles. They shoot back, drop flares and turn away from your missiles. You get new missiles when a wave is over, so do not waste them.
+- **Four levels:** Easy, Normal, Hard and Insane. Harder enemies are more, faster and better, and give more points.
 - **Online:** everyone against everyone, up to eight players. One makes a room and tells the others the five-letter code.
 - **Customize:** change almost everything on every plane. See below.
-- **Missions:** fly through rings, destroy radar stations, sink warships, defend the airfield, or launch from the carrier and land on it again.
+- **Missions:** fly through rings, destroy radar stations, sink warships, defend the airfield, launch from the carrier and land on it again, or go on safari.
 - **Free roam:** no enemies, fly where you like.
 - **Easy flying:** point the mouse and the jet follows.
 - **Realistic flying:** you hold the stick. Take off, raise the wheels, watch your speed and fuel, and land again.
@@ -28,17 +29,26 @@ Sit in the cockpit with **C**, or pick it in the menu. The screens work, and you
 
 Realistic flying has lift and drag that depend on the wing's angle, stalls and spins, engines that need time to reach full power, G-forces that darken your vision, thinner air up high, wind, bumps near mountains, flaps, landing gear and wheel brakes.
 
+![Giraffes run from a low jet](pictures/animals.jpg)
+
+## Animals
+
+29 kinds live on the maps, such as deer, bears, whales and seals in Fjords, elephants, giraffes and lions in Canyon, polar bears, penguins and narwhals in Frost, and parrots, horses and turtles in Islands. Herds run when you fly low, birds get out of your way, and whales jump. In **Free roam** the green dots on the map show the nearest kinds you have not met yet, and the game remembers the ones you have. In the **Safari** mission you find seven kinds as fast as you can. Animals cannot be hurt.
+
 ## Customize
 
 Press **Customize** in the menu. It has nine pages:
 
-- **Colours, Stickers, Brush:** patterns, finishes, a separate pattern for the wings, a brush, stickers and flags, your own text and your own pictures.
+- **Paint:** hold the mouse button on the plane and paint. Brush, soft brush, spray and eraser.
+- **Colours and Stickers:** patterns, finishes, a separate pattern for the wings, stickers and flags, your own text and your own pictures.
 - **Shape:** longer or bent wings, a longer nose, a wider body, a taller tail.
 - **Parts:** noses (drill, unicorn horn), wing tips, front wings, things on top (radar dish, shark fin, extra rocket), under the belly, on the tail, and engine nozzles.
 - **Power:** ten points to spend on engine, turning, armour, guns, afterburner and flares.
 - **Effects:** coloured or rainbow smoke, flame shapes, light strips, bullet and flare colours, engine sound, and fireworks, hearts or confetti when you shoot one down.
-- **Pilot:** helmet, visor, suit, glass, cockpit colours, and a duck, dice, cactus or disco ball to bring along.
+- **Pilot:** a human or one of ten animals, from panda to frog. Also helmet, visor, suit, glass, cockpit colours, and a duck, dice, cactus or disco ball to bring along.
 - **Saved:** keep up to 16 looks, or put one on all planes.
+
+![Painting stripes on a Raven with the mouse](pictures/painting.jpg)
 
 The two **Surprise** buttons make a random look. Friends see your plane the way you built it when you play online.
 
