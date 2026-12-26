@@ -128,7 +128,29 @@ Fjords, Canyon (red desert), Frost (snow and sea ice) and Islands (beaches and l
 
 The volume bar is in **Settings** and on the pause screen.
 
-**First take-off:** hold W, steer with A and D, pull the nose up gently at about 250 km/h, then press G.
+### Controller
+
+Plug in an Xbox, PlayStation or Nintendo controller and press a button. The menu then shows the right button names, and everything works with it: flying, menus, painting and typing a room code.
+
+| Xbox | PlayStation | What it does |
+| --- | --- | --- |
+| Left stick | Left stick | Steer, or roll and pitch |
+| Right stick | Right stick | Look around |
+| RT | R2 | Gun |
+| X | Square | Missile |
+| B | Circle | Flares |
+| A | Cross | Afterburner |
+| LT | L2 | Slower, brakes |
+| D-pad up, down | D-pad up, down | Throttle |
+| LB, RB | L1, R1 | Roll, or rudder. In the menu: change plane |
+| Y, D-pad left | Triangle, D-pad left | Wheels, flaps |
+| D-pad right | D-pad right | Smoke |
+| Press the right or left stick | R3, L3 | Look at the target, look back |
+| View, Menu | Create, Options | Cockpit, pause |
+
+In **Settings** you can turn the stick around and switch the shaking off. In **Customize** the right stick moves the brush, RT paints, and LT with the right stick turns the plane.
+
+**First take-off:** hold W (A on a controller), steer with A and D, pull the nose up gently at about 250 km/h, then press G.
 
 **Landing:** put the wheels (G) and flaps (V) down, slow to about 280 km/h, and fly through the pink ring. Cut the power just above the runway, then hold S to brake.
 
