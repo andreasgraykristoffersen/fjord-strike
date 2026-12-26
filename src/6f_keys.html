@@ -1,0 +1,43 @@
+/* ---------- controls: which key, mouse button or controller button does what ----------
+ Every action has a name, the code the game itself looks for, two keys or mouse buttons, and one controller button. */
+const ACT={gun:['Gun','Space',['Space','Mouse0'],7],mis:['Missile','KeyE',['KeyE','Mouse2'],6],flare:['Flares','KeyF',['KeyF',''],1],boost:['Afterburner','ShiftLeft',['ShiftLeft','ShiftRight'],0],fast:['Faster','KeyW',['KeyW',''],5],slow:['Slower, brakes','KeyS',['KeyS',''],4],
+ up:['Steer up','ArrowUp',['ArrowUp','']],down:['Steer down','ArrowDown',['ArrowDown','']],left:['Steer left','ArrowLeft',['ArrowLeft','']],right:['Steer right','ArrowRight',['ArrowRight','']],rl:['Roll or rudder left','KeyA',['KeyA',''],14],rr:['Roll or rudder right','KeyD',['KeyD',''],15],
+ gear:['Wheels','KeyG',['KeyG',''],3],flap:['Flaps','KeyV',['KeyV',''],2],cam:['Cockpit','KeyC',['KeyC',''],8],look:['Look at the target','KeyZ',['KeyZ',''],11],back:['Look behind','KeyX',['KeyX',''],10],free:['Look with the mouse','KeyQ',['KeyQ','']],smoke:['Smoke','KeyB',['KeyB',''],12],mute:['Sound on or off','KeyM',['KeyM','']],pause:['Pause','KeyP',['KeyP','']]};
+const DO={mis:()=>fireP(),flare:()=>flareP(),gear:()=>gearKey(),flap:()=>flapKey(),cam:()=>viewCam(inp.cam^1),smoke:()=>smokeKey()},PADA=Object.keys(ACT).filter(id=>ACT[id][3]!=null),held=new Set(),kb={},pb={},keyMap=new Map();
+const okKey=c=>typeof c=='string'&&/^[A-Za-z0-9]{0,24}$/.test(c)&&c!='Escape',okBtn=i=>Number.isInteger(i)&&i>=0&&i<16&&i!=9;
+function keysReset(what){if(what!='pad')for(const id in ACT)kb[id]=[...ACT[id][2]];if(what!='key')for(const id of PADA)pb[id]=ACT[id][3]}
+function keysMap(){keyMap.clear();for(const id in kb)for(const c of kb[id])if(c)keyMap.set(c,id)}
+keysReset();try{const s=JSON.parse(localStorage.fs_keys||'{}'),seen=new Set(),sb=new Set();for(const id in ACT){const a=s.k?.[id];if(Array.isArray(a)&&a.length==2&&a.every(okKey))kb[id]=[...a];if(ACT[id][3]!=null&&(okBtn(s.p?.[id])||s.p?.[id]===-1))pb[id]=s.p[id]}
+ // one key, one job
+ for(const id in ACT){kb[id]=kb[id].map(c=>c&&!seen.has(c)?(seen.add(c),c):'');if(id in pb&&pb[id]>=0){if(sb.has(pb[id]))pb[id]=-1;else sb.add(pb[id])}}}catch{keysReset()}keysMap();
+const keysSave=()=>{keysMap();held.clear();inp.k={};keep('fs_keys',JSON.stringify({k:kb,p:pb}));padHelp()};
+/* the letter printed on this keyboard, also where the letters sit in other places */
+let keyLay=null;navigator.keyboard?.getLayoutMap?.().then(m=>{keyLay=m;padHelp()}).catch(()=>{});
+const KNAME={Space:'Space',ShiftLeft:'Left Shift',ShiftRight:'Right Shift',ControlLeft:'Left Ctrl',ControlRight:'Right Ctrl',AltLeft:'Left Alt',AltRight:'Right Alt',ArrowUp:'Up arrow',ArrowDown:'Down arrow',ArrowLeft:'Left arrow',ArrowRight:'Right arrow',Enter:'Enter',Tab:'Tab',CapsLock:'Caps Lock',PageUp:'Page Up',PageDown:'Page Down',Mouse0:'Left click',Mouse1:'Middle click',Mouse2:'Right click',Mouse3:'Mouse button 4',Mouse4:'Mouse button 5'};
+const keyName=c=>{if(!c)return'';if(KNAME[c])return KNAME[c];const l=keyLay?.get(c);if(l&&l.trim())return l.toUpperCase();return c.replace(/^(Key|Digit)/,'').replace(/^Numpad/,'Num ').replace(/([a-z])([A-Z])/g,'$1 $2')};
+const btnName=i=>i>=0?btn(i):'',keyOr=id=>pd.use&&pb[id]>=0?btnName(pb[id]):keyName(kb[id][0]||kb[id][1])||ACT[id][0];
+/* a key or mouse button goes down or up */
+function keyIn(c,on){const id=keyMap.get(c);if(on)held.add(c);else held.delete(c);if(!id)return;inp.k[ACT[id][1]]=kb[id].some(q=>held.has(q));if(!on)return;if(id=='mute')mute();if(id=='pause')return pauseKey();if(mode=='play'&&!NET.menu)DO[id]?.()}
+/* the short list in the menu */
+function keyHelp(){const R=fly=='real',n=id=>kb[id].join()=='ShiftLeft,ShiftRight'?'Shift':kb[id].filter(Boolean).map(keyName).join(' / '),j=(...I)=>I.map(id=>keyName(kb[id][0]||kb[id][1])).filter(Boolean).join(', '),arr=['up','down','left','right'].every(id=>kb[id][0]==ACT[id][1]);
+ fillHelp($('keys'),[[arr?'Mouse / arrows':'Mouse / '+j('up','down','left','right'),R?'Stick: roll and pitch':'Steer'],[n('gun'),'Gun'],[n('mis'),'Missile'],[n('boost'),'Afterburner'],[j('fast','slow'),R?'Faster, slower, brakes':'Faster, slower'],[j('rl','rr'),R?'Rudder':'Roll'],...(R?[[j('gear','flap'),'Wheels, flaps']]:[]),[j('flare'),'Flares'],[j('cam','smoke'),'Cockpit, smoke'],[j('look','back')+(kb.free.some(Boolean)?', hold '+j('free'):''),'Look around'],[j('mute','pause')||'Esc','Mute, pause']]);
+ const b=(...I)=>I.map(id=>btnName(pb[id])).filter(Boolean).join(', ');fillHelp($('pkeys'),[['Left stick',R?'Roll and pitch':'Steer'],['Right stick','Look around'],[b('gun'),'Gun'],[b('mis'),'Missile'],[b('boost'),'Afterburner'],[b('fast','slow'),R?'Faster, slower, brakes':'Faster, slower'],[b('rl','rr'),R?'Rudder':'Roll'],...(R?[[b('gear','flap'),'Wheels, flaps']]:[]),[b('flare','smoke'),'Flares, smoke'],[b('look'),'Look at the target'],[(b('cam')?b('cam')+', ':'')+btn(9),'Cockpit, pause']])}
+function fillHelp(d,L){d.textContent='';for(const[k,v]of L)if(k)d.append(el('dt',{textContent:k}),el('dd',{textContent:v}))}
+/* ----- the screen where you change them ----- */
+const kw={tab:'key',id:null,slot:0,eat:false,armed:false};
+function ctrlOpen(on){kw.id=null;if(on){kw.tab=pd.use?'pad':'key';panel('ctrl');ctrlSay('');ctrlShow()}else sett(true)}
+const ctrlSay=t=>$('kmsg').textContent=t||(kw.tab=='key'?'Choose a box, then press the new key or mouse button.':pd.on?'Choose a box, then press the new button. The sticks steer and look around.':'No controller found yet. Plug it in and press a button on it.');
+function ctrlShow(){for(const t of['key','pad'])$('kt-'+t).setAttribute('aria-pressed',kw.tab==t);const g=$('kgrid');g.textContent='';const box=(id,slot,txt)=>{const w=kw.id==id&&kw.slot==slot,b=el('button',{textContent:w?(kw.tab=='key'?'Press a key':'Press a button'):txt||(slot?'Add':'None'),onclick:()=>ctrlWait(id,slot)});b.classList.toggle('wait',w);b.classList.toggle('none',!txt&&!w);b.setAttribute('aria-label',ACT[id][0]+': '+(txt||'none'));return b};
+ for(const id of kw.tab=='key'?Object.keys(ACT):PADA)g.append(el('div',{className:'kr'},el('span',{textContent:ACT[id][0]}),...(kw.tab=='key'?[box(id,0,keyName(kb[id][0])),box(id,1,keyName(kb[id][1]))]:[box(id,0,btnName(pb[id]))])))}
+function ctrlWait(id,slot){kw.id=id;kw.slot=slot;kw.armed=false;ctrlSay(kw.tab=='key'?`${ACT[id][0]}: press a key or a mouse button. Delete empties the box, Esc cancels.`:`${ACT[id][0]}: press a button on the controller. ${btn(9)} cancels.`);ctrlShow()}
+function ctrlStop(t=''){kw.id=null;ctrlSay(t);ctrlShow()}
+function ctrlKey(c){const id=kw.id,s=kw.slot,old=kb[id][s];if(c=='Escape')return ctrlStop();if(c=='Delete'||c=='Backspace'){kb[id][s]='';keysSave();return ctrlStop(`${ACT[id][0]}: box emptied.`)}
+ if(!okKey(c)||!c||/^(Meta|OS|F\d+$|PrintScreen|ContextMenu)/.test(c))return ctrlSay('That key cannot be used. Press another one.');if(/^Control/.test(c)&&!window.desktop)return ctrlSay('Ctrl can close the page in a browser. Press another key.');
+ let t='';for(const o in kb)for(const i of[0,1])if(kb[o][i]==c&&!(o==id&&i==s)){kb[o][i]=old;t=o==id?'':` ${ACT[o][0]} is now ${kb[o].filter(Boolean).map(keyName).join(' / ')||'empty'}.`}kb[id][s]=c;keysSave();ctrlStop(`${ACT[id][0]} is now ${kb[id].filter(Boolean).map(keyName).join(' / ')}.${t}`)}
+function ctrlPad(i){if(i==9)return ctrlStop();const id=kw.id,old=pb[id];if(!okBtn(i))return;let t='';for(const o of PADA)if(pb[o]==i&&o!=id){pb[o]=old;t=` ${ACT[o][0]} is now ${btnName(old)||'empty'}.`}pb[id]=i;keysSave();ctrlStop(`${ACT[id][0]} is now ${btnName(i)}.${t}`)}
+const waitKey=()=>kw.id&&$('ctrl').classList.contains('on');
+addEventListener('keydown',e=>{if(!waitKey())return;e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;if(kw.tab=='pad')return ctrlStop();ctrlKey(e.code)},{capture:true});
+addEventListener('mousedown',e=>{if(!waitKey())return;if(kw.tab=='pad')return e.target.closest('#kgrid button')?0:ctrlStop();e.preventDefault();e.stopImmediatePropagation();kw.eat=true;setTimeout(()=>kw.eat=false,500);ctrlKey('Mouse'+e.button)},{capture:true});
+for(const t of['click','auxclick'])addEventListener(t,e=>{if(kw.eat){kw.eat=false;e.preventDefault();e.stopImmediatePropagation()}},{capture:true});
+$('cbtn').onclick=()=>ctrlOpen(true);$('kback').onclick=()=>ctrlOpen(false);for(const t of['key','pad'])$('kt-'+t).onclick=()=>{kw.tab=t;ctrlStop()};
+$('kreset').onclick=()=>{keysReset(kw.tab);keysSave();ctrlStop('Everything is back to how it was from the start.')};

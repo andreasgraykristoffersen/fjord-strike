@@ -1,26 +1,26 @@
 /* ---------- game controller: flying, menus and the paint shop ---------- */
-const PADN={x:['A','B','X','Y','LB','RB','LT','RT','View','Menu','Left stick press','Right stick press'],s:['Cross','Circle','Square','Triangle','L1','R1','L2','R2','Create','Options','L3','R3'],n:['B','A','Y','X','L','R','ZL','ZR','Minus','Plus','Left stick press','Right stick press']};
-const pd={on:false,use:false,fly:false,n:'x',id:null,b:[],skip:[],k:{},x:0,y:0,rep:0,dir:'',mv:0,root:null,at:null,down:false,rum:0},btn=i=>PADN[pd.n][i],keyOr=(k,i)=>pd.use?btn(i):k;
+const PADN={x:['A','B','X','Y','LB','RB','LT','RT','View','Menu','Left stick press','Right stick press','D-pad up','D-pad down','D-pad left','D-pad right'],s:['Cross','Circle','Square','Triangle','L1','R1','L2','R2','Create','Options','L3','R3','D-pad up','D-pad down','D-pad left','D-pad right'],n:['B','A','Y','X','L','R','ZL','ZR','Minus','Plus','Left stick press','Right stick press','D-pad up','D-pad down','D-pad left','D-pad right']};
+const pd={on:false,use:false,fly:false,n:'x',id:null,b:[],skip:[],k:{},x:0,y:0,rep:0,dir:'',mv:0,root:null,at:null,down:false,rum:0},btn=i=>PADN[pd.n][i];
 const PADY={down:{name:'Nose down'},up:{name:'Nose up'}},PADV={on:{name:'On'},off:{name:'Off'}};let padY='down',padV='on';try{if(PADY[localStorage.fs_pady])padY=localStorage.fs_pady;if(PADV[localStorage.fs_padv])padV=localStorage.fs_padv}catch{}
 /* some wheels, headsets and keyboards say they are controllers too: only take one that is really used */
 function padPick(){let use=null,old=null;for(const g of navigator.getGamepads?.()||[]){if(!g||g.connected===false||!(g.mapping=='standard'||g.buttons.length>=10&&g.axes.length>=2))continue;if(g.index===pd.id)old=g;if(!use&&(g.buttons.some(b=>b.pressed)||g.mapping=='standard'&&g.axes.slice(0,4).some(a=>Math.abs(a)>.6)))use=g}
  const g=use&&(!old||!old.buttons.some(b=>b.pressed))?use:old;if(g&&g.index!==pd.id){pd.id=g.index;pd.b=[];pd.n=/054c|dualsense|dualshock|playstation|^wireless controller/i.test(g.id)?'s':/057e|nintendo|joy-con|pro controller/i.test(g.id)?'n':'x'}return g}
 function padStick(x=0,y=0){const m=Math.hypot(x,y);if(m<.14)return[0,0];const k=Math.min(1,(m-.14)/.82)**1.7/m;return[x*k,y*k]}
 function padUse(on){if(pd.use==on)return;pd.use=on;pd.mv=0;document.body.classList.toggle('pad',on);if(on)inp.mouse=false;else{padMark(null);sh.ring=null;document.querySelector('#osk')?.remove()}padHelp();if(mode=='shop'&&!sh.drag)side()}
-function padHelp(){$('keys').hidden=touch||pd.use;$('tkeys').hidden=!touch||pd.use;const d=$('pkeys');d.hidden=!pd.use;for(const i of['pady','padv'])$(i).hidden=!pd.on;if(!pd.use)return;const R=fly=='real',b=btn;d.textContent='';
- for(const[k,v]of[['Left stick',R?'Roll and pitch':'Steer'],['Right stick','Look around'],[b(7),'Gun'],[b(2),'Missile'],[b(1)+', D-pad right','Flares, smoke'],[b(0),'Afterburner'],[b(6),R?'Slower, brakes':'Slower'],['D-pad up, down','Throttle'],[b(4)+', '+b(5),R?'Rudder':'Roll'],...(R?[[b(3)+', D-pad left','Wheels, flaps']]:[]),[b(11),'Look at the target'],[b(8)+', '+b(9),'Cockpit, pause']])d.append(el('dt',{textContent:k}),el('dd',{textContent:v}))}
+function padHelp(){$('keys').hidden=touch||pd.use;$('tkeys').hidden=!touch||pd.use;$('pkeys').hidden=!pd.use;for(const i of['pady','padv'])$(i).hidden=!pd.on;$('cbtn').hidden=touch&&!pd.on;keyHelp()}
 function padFree(){if(!pd.fly)return;pd.fly=false;for(const c in pd.k)if(pd.k[c])inp.k[c]=false;pd.k={};inp.rx=inp.ry=inp.tr=0;inp.pl=null}
 function padGone(){pd.on=false;pd.id=null;padFree();padUp();const w=pd.use;padUse(false);padHelp();if(w&&mode=='play'){pause(true);if(gm!='net'){$('pcode').textContent='The controller is gone. Plug it in again, or use mouse and keys.';$('pcode').hidden=false}}}
 function pad(dt){const g=padPick();if(!g){if(pd.on)padGone();return}if(!pd.on){pd.on=true;padHelp()}
  const b=[...g.buttons].map(x=>x.pressed||x.value>.35),L=padStick(g.axes[0],g.axes[1]),Q=padStick(g.axes[2],g.axes[3]),hit=i=>b[i]&&!pd.b[i];
+ if(waitKey()){const i=b.findIndex((v,i)=>v&&!pd.b[i]&&i<16);if(kw.tab=='pad'){if(!b.some(Boolean))kw.armed=true;else if(kw.armed&&i>=0){padUse(true);ctrlPad(i)}}else if(i>=0)ctrlStop();pd.b=b;return}
  const woke=!pd.use&&(b.some((v,i)=>v&&!pd.b[i])||Math.hypot(...L)>.25||Math.hypot(...Q)>.25);if(woke)padUse(true);
  if(mode=='play'&&!NET.menu)padFly(g,b,L,Q,hit);else{padFree();if(woke)padCheck();else if(pd.use)padMenu(b,L,Q,hit,dt)}pd.b=b}
-const PHOLD=[['Space',7],['ShiftLeft',0],['KeyA',4],['KeyD',5],['KeyS',6,13],['KeyW',12],['KeyZ',11],['KeyX',10]];
+const PHOLD=['gun','boost','rl','rr','slow','fast','look','back'];
 function padFly(g,b,L,Q,hit){if(!pd.fly){pd.fly=true;pd.skip=b.slice()} // a button still held from the menu does nothing until it is let go
  pd.skip=pd.skip.map((v,i)=>v&&b[i]);if(!inp.stick){inp.rx=L[0];inp.ry=padY=='down'?L[1]:-L[1]}inp.pl=Q[0]||Q[1]?Q:null;
- for(const[c,...I]of PHOLD){const v=I.some(i=>b[i]&&!pd.skip[i]);if(v!=!!pd.k[c])inp.k[c]=pd.k[c]=v}
+ for(const id of PHOLD){const c=ACT[id][1],i=pb[id],v=!!(b[i]&&!pd.skip[i]);if(v!=!!pd.k[c])inp.k[c]=pd.k[c]=v}
  const fire=pd.k.Space&&!overheat;if((shake>.15||fire)&&pd.use&&padV=='on'&&performance.now()-pd.rum>90){pd.rum=performance.now();g.vibrationActuator?.playEffect?.('dual-rumble',{duration:110,strongMagnitude:Math.min(1,shake*.7),weakMagnitude:clamp(shake,fire?.45:0,1)})?.catch?.(()=>{})}
- if(hit(8))viewCam(inp.cam^1);if(hit(2))fireP();if(hit(1))flareP();if(hit(3))gearKey();if(hit(14))flapKey();if(hit(15))smokeKey();if(hit(9))pause(true)}
+ for(const id in DO)if(hit(pb[id]))DO[id]();if(hit(9))pause(true)}
 /* menus: the stick or the D-pad walks between the buttons that are on the screen */
 const padRoot=()=>$('osk')||document.querySelector('.panel.on');
 const padEls=r=>[...r.querySelectorAll('button,input,select')].filter(e=>!e.disabled&&e.type!='color'&&e.type!='file'&&e.getClientRects().length);
@@ -29,7 +29,7 @@ function padMark(e){if(pd.el===e)return;pd.el?.classList.remove('sel');pd.el=e;e
 function padPut(e){if(!e)return;e.focus({preventScroll:true});e.scrollIntoView({block:'nearest'});const r=padBox(e);pd.at=[r.left+r.width/2,r.top+r.height/2]}
 function padCheck(){const r=padRoot();if(!r)return null;const E=padEls(r),a=document.activeElement;if(!E.length)return null;if(r===pd.root&&E.includes(a)){padMark(a);return E}
  if(r===pd.root&&pd.at){let m=null,s=1e9;const I=pd.was&&E.filter(e=>e.closest('#shbody')),J=I&&I.filter(e=>padName(e)==pd.was);for(const e of J?.length?J:I?.length?I:E){const q=padBox(e),k=Math.hypot(q.left+q.width/2-pd.at[0],q.top+q.height/2-pd.at[1]);if(k<s){s=k;m=e}}padPut(m)}
- else{pd.root=r;padPut(r.id=='shop'?$('sh-'+sh.tab):r.id=='osk'?E[0]:E.find(e=>e.classList.contains('go')&&r.id!='sett')||E[0])}padMark(document.activeElement);return E}
+ else{pd.root=r;padPut(r.id=='shop'?$('sh-'+sh.tab):r.id=='osk'?E[0]:E.find(e=>e.classList.contains('go')&&r.id!='sett'&&r.id!='ctrl')||E[0])}padMark(document.activeElement);return E}
 function padMove(dx,dy){const E=padCheck(),c=document.activeElement;if(!E)return;
  if(dx&&c.type=='range'){const a=+c.min,z=+c.max,st=Math.max(+c.step||1,(z-a)/25),o=c.value;c.value=clamp(+c.value+dx*st,a,z);if(c.value!=o){c.dispatchEvent(new Event('input',{bubbles:true}));c.dispatchEvent(new Event('change',{bubbles:true}))}return}
  if(dx&&c.tagName=='SELECT'){const i=clamp(c.selectedIndex+dx,0,c.options.length-1);if(i!=c.selectedIndex){c.selectedIndex=i;c.dispatchEvent(new Event('change',{bubbles:true}))}return}
@@ -39,13 +39,13 @@ function padMove(dx,dy){const E=padCheck(),c=document.activeElement;if(!E)return
  padPut(B&&find(E.filter(e=>B.contains(e)))||find(E.filter(e=>!(B&&B.contains(e))&&seen(e))))}
 function padPress(){if(!padCheck())return;const e=document.activeElement;if(e.type=='text')return padKeys(e);if(e.type!='range'&&e.tagName!='SELECT'){const q=padBox(e);pd.at=[q.left+q.width/2,q.top+q.height/2];pd.was=e.closest('#shbody')?padName(e):null;e.click()}}
 const padName=e=>e.textContent+'|'+(e.title||e.getAttribute('aria-label')||'')+'|'+e.type;
-function padBack(){const p=padRoot()?.id;if(p=='sett')sett(false);else if(p=='shop'){if(sh.in){lookIn(false);side()}else closeShop()}else if(p=='net')$('nback').click();else if(p=='pause')pause(false);else if(p=='over')toMenu()}
+function padBack(){const p=padRoot()?.id;if(p=='sett')sett(false);else if(p=='ctrl')ctrlOpen(false);else if(p=='shop'){if(sh.in){lookIn(false);side()}else closeShop()}else if(p=='net')$('nback').click();else if(p=='pause')pause(false);else if(p=='over')toMenu()}
 function padMenu(b,L,Q,hit,dt){const p=padRoot()?.id;if(!p)return;padCheck();const x=b[15]||L[0]>.4?1:b[14]||L[0]<-.4?-1:0,y=b[13]||L[1]>.4?1:b[12]||L[1]<-.4?-1:0,ax=Math.abs(L[0])>Math.abs(L[1])||b[14]||b[15],d=ax&&x?[x,0]:y?[0,y]:x?[x,0]:null,s=String(d);
  if(!d)pd.dir='';else if(s!=pd.dir){pd.dir=s;pd.rep=.36;padMove(...d)}else if((pd.rep-=dt)<0){pd.rep=.1;padMove(...d)}
  if(p=='osk'){if(hit(1))$('osk').back();else if(hit(9))$('osk').done();else if(hit(0))padPress();return}
  if(p=='shop')padShop(b,Q,hit,dt);
- if(hit(0))padPress();else if(hit(1)){padUp();padBack()}else if(hit(9)){if(p=='shop'){padUp();closeShop()}else if(p=='sett')sett(false);else if(p=='net')($('nin').hidden?$('nhost'):$('nfly')).click();else({menu:$('fly'),pause:$('resume'),over:$('again')})[p]?.click()}
- else if(p!='sett'&&p!='over'&&(p!='pause'||!$('npl').hidden)&&(hit(4)||hit(5))&&p!='shop'){nextPlane(hit(5)?1:-1);tell()}}
+ if(hit(0))padPress();else if(hit(1)){padUp();padBack()}else if(hit(9)){if(p=='shop'){padUp();closeShop()}else if(p=='sett')sett(false);else if(p=='ctrl')ctrlOpen(false);else if(p=='net')($('nin').hidden?$('nhost'):$('nfly')).click();else({menu:$('fly'),pause:$('resume'),over:$('again')})[p]?.click()}
+ else if(p!='sett'&&p!='ctrl'&&p!='over'&&(p!='pause'||!$('npl').hidden)&&(hit(4)||hit(5))&&p!='shop'){nextPlane(hit(5)?1:-1);tell()}}
 /* paint shop: the right stick moves the brush, the right trigger paints */
 const padSend=t=>$('gl').dispatchEvent(new PointerEvent(t,{pointerId:77,pointerType:'mouse',button:0,clientX:pd.x,clientY:pd.y,bubbles:true}));
 function padUp(){if(pd.down){pd.down=false;padSend('pointerup')}}

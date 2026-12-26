@@ -32,6 +32,7 @@ The Linux version is new. [An automatic test](../../actions/workflows/linux.yml)
 ## What you can do
 
 - **Dogfight:** hunt waves of enemy jets with a gun and missiles. They shoot back, drop flares and turn away from your missiles. You get new missiles when a wave is over, so do not waste them.
+- **Parts break off:** wings, tail wings and fins that are hit a lot fall off. An enemy without a wing goes down. If you lose one you can still fly, but the plane rolls, sinks and turns badly. Lose both and you fall. A little picture shows how your plane is doing. A new wave or a landing repairs it.
 - **Four levels:** Easy, Normal, Hard and Insane. Harder enemies are more, faster and better, and give more points.
 - **Online:** everyone against everyone, up to eight players. One makes a room and tells the others the five-letter code.
 - **Customize:** change almost everything on every plane. See below.
@@ -126,7 +127,7 @@ Fjords, Canyon (red desert), Frost (snow and sea ice) and Islands (beaches and l
 | Hold Q | Look around with the mouse | Look around with the mouse |
 | M, P | Sound off or on, pause | Sound off or on, pause |
 
-The volume bar is in **Settings** and on the pause screen.
+These are the keys from the start. Change any of them, and the controller buttons too, under **Settings**, **Change controls**. The volume bar is in **Settings** and on the pause screen.
 
 ### Controller
 
@@ -137,14 +138,13 @@ Plug in an Xbox, PlayStation or Nintendo controller and press a button. The menu
 | Left stick | Left stick | Steer, or roll and pitch |
 | Right stick | Right stick | Look around |
 | RT | R2 | Gun |
-| X | Square | Missile |
+| LT | L2 | Missile |
 | B | Circle | Flares |
 | A | Cross | Afterburner |
-| LT | L2 | Slower, brakes |
-| D-pad up, down | D-pad up, down | Throttle |
-| LB, RB | L1, R1 | Roll, or rudder. In the menu: change plane |
-| Y, D-pad left | Triangle, D-pad left | Wheels, flaps |
-| D-pad right | D-pad right | Smoke |
+| RB, LB | R1, L1 | Faster, slower and brakes. In the menu: change plane |
+| D-pad left, right | D-pad left, right | Roll, or rudder |
+| Y, X | Triangle, Square | Wheels, flaps |
+| D-pad up | D-pad up | Smoke |
 | Press the right or left stick | R3, L3 | Look at the target, look back |
 | View, Menu | Create, Options | Cockpit, pause |
 
