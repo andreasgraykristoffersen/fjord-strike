@@ -47,7 +47,7 @@ function boom(p,v,big=1){p=p.clone();v=v.clone();const near=camera.position.dist
 function splash(p,k=1){for(let i=0;i<16*k;i++)puff(tw.copy(p).add(V3(rand(-4,4),0,rand(-4,4))),V3(rand(-10,10),rand(8,42)*k,rand(-10,10)),{l:rand(1,2.4),s0:2,s1:rand(9,18)*k,a:.65,c:.82,dr:.9,g:-20})}
 
 /* ---------- sound, all synthesised ---------- */
-const snd={on:true,init(){if(this.x){this.x.resume();return}try{const x=this.x=new(window.AudioContext||webkitAudioContext)();this.m=x.createGain();const cp=x.createDynamicsCompressor();this.m.connect(cp).connect(x.destination);this.m.gain.value=this.on?.7:0;
+const snd={on:true,vol:(v=>v>=0&&v<=1?v:1)(parseFloat((()=>{try{return localStorage.fs_vol}catch{}})())),get out(){return this.on?.7*this.vol**2:0},init(){if(this.x){this.x.resume();return}try{const x=this.x=new(window.AudioContext||webkitAudioContext)();this.m=x.createGain();const cp=x.createDynamicsCompressor();this.m.connect(cp).connect(x.destination);this.m.gain.value=this.out;
   const b=this.nb=x.createBuffer(1,x.sampleRate*2,x.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;l=l*.96+w*.04;d[i]=w*.35+l*3.2}
   const loop=(t,f,q)=>{const s=x.createBufferSource();s.buffer=b;s.loop=true;const F=x.createBiquadFilter();F.type=t;F.frequency.value=f;F.Q.value=q;const g=x.createGain();g.gain.value=0;s.connect(F).connect(g).connect(this.m);s.start(0,Math.random());return{F,g,s}};
   this.en=loop('lowpass',300,.6);this.wh=loop('bandpass',2600,9);this.wi=loop('highpass',1500,.4);this.ab=loop('lowpass',130,1.2)}catch{this.x=null}},

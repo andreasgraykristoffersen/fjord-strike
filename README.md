@@ -8,6 +8,23 @@ A 3D jet game with real flight physics. Sixteen planes you can paint, bend and b
 
 **Windows:** download `Fjord.Strike.exe` from [Releases](../../releases/latest) and double-click it. Nothing to install, and everything except online play works offline. The file is not signed, so Windows may show a warning the first time.
 
+**Linux (64-bit PC):** download `Fjord-Strike-Linux.tar.gz` from [Releases](../../releases/latest), then:
+
+```sh
+tar xzf Fjord-Strike-Linux.tar.gz
+cd Fjord-Strike-Linux
+./fjord-strike
+```
+
+If it stops with a message about "sandbox", which happens on newer Ubuntu, run these two lines once in that folder and start it again:
+
+```sh
+sudo chown root:root chrome-sandbox
+sudo chmod 4755 chrome-sandbox
+```
+
+The Linux version is new and has not been tried on a real Linux PC yet. Please open an issue if it does not start.
+
 **Browser:** open `index.html` in Chrome or Edge. This needs an internet connection.
 
 ![A rainbow Talon with a drill nose in the customizer](pictures/paint.jpg)
@@ -107,7 +124,9 @@ Fjords, Canyon (red desert), Frost (snow and sea ice) and Islands (beaches and l
 | B | Smoke on or off | Smoke on or off |
 | Z, X | Look at the target, look back | Look at the target, look back |
 | Hold Q | Look around with the mouse | Look around with the mouse |
-| M, P | Mute, pause | Mute, pause |
+| M, P | Sound off or on, pause | Sound off or on, pause |
+
+The volume bar is in **Settings** and on the pause screen.
 
 **First take-off:** hold W, steer with A and D, pull the nose up gently at about 250 km/h, then press G.
 
@@ -127,9 +146,10 @@ cd app
 npm install
 node prepare.js
 npx electron-builder --win portable
+bash linux.sh
 ```
 
-The finished game ends up in `dist/`.
+The finished games end up in `dist/`. `linux.sh` makes the Linux file and also works in Git Bash on Windows.
 
 ## Made with
 

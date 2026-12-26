@@ -1,0 +1,18 @@
+FJORD STRIKE FOR LINUX
+
+Needs a 64-bit PC (x86_64) with a graphics card and its normal drivers.
+
+Start the game: open a terminal in this folder and type
+
+    ./fjord-strike
+
+If it stops at once and says something about "sandbox" (this happens on
+newer Ubuntu), type these two lines once, then start it again:
+
+    sudo chown root:root chrome-sandbox
+    sudo chmod 4755 chrome-sandbox
+
+They let the game use its built-in protection. Do not run the game itself
+with sudo.
+
+F11 switches between full screen and a window.
