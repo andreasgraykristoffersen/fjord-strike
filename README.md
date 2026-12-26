@@ -1,6 +1,6 @@
 # Fjord Strike
 
-A 3D jet game with real flight physics. Sixteen planes you can paint, online fights with friends, four maps, five missions and an aircraft carrier. The game builds its worlds itself every time it starts.
+A 3D jet game with real flight physics. Sixteen planes you can paint, bend and bolt parts on, online fights with friends, four maps, five missions and an aircraft carrier. The game builds its worlds itself every time it starts.
 
 ![Lined up on runway 36](pictures/takeoff.jpg)
 
@@ -10,13 +10,13 @@ A 3D jet game with real flight physics. Sixteen planes you can paint, online fig
 
 **Browser:** open `index.html` in Chrome or Edge. This needs an internet connection.
 
-![A painted Kite in the paint shop](pictures/paint.jpg)
+![A rainbow Talon with a drill nose in the customizer](pictures/paint.jpg)
 
 ## What you can do
 
 - **Dogfight:** hunt waves of enemy jets with a gun and missiles. They shoot back, drop flares and turn away from your missiles.
 - **Online:** everyone against everyone, up to eight players. One makes a room and tells the others the five-letter code.
-- **Paint shop:** patterns, colours, finishes, a brush, 48 stickers and flags, your own text and your own pictures, on every plane.
+- **Customize:** change almost everything on every plane. See below.
 - **Missions:** fly through rings, destroy radar stations, sink warships, defend the airfield, or launch from the carrier and land on it again.
 - **Free roam:** no enemies, fly where you like.
 - **Easy flying:** point the mouse and the jet follows.
@@ -27,6 +27,20 @@ A 3D jet game with real flight physics. Sixteen planes you can paint, online fig
 Sit in the cockpit with **C**, or pick it in the menu. The screens work, and you can look around with the mouse while you hold **Q**.
 
 Realistic flying has lift and drag that depend on the wing's angle, stalls and spins, engines that need time to reach full power, G-forces that darken your vision, thinner air up high, wind, bumps near mountains, flaps, landing gear and wheel brakes.
+
+## Customize
+
+Press **Customize** in the menu. It has nine pages:
+
+- **Colours, Stickers, Brush:** patterns, finishes, a separate pattern for the wings, a brush, stickers and flags, your own text and your own pictures.
+- **Shape:** longer or bent wings, a longer nose, a wider body, a taller tail.
+- **Parts:** noses (drill, unicorn horn), wing tips, front wings, things on top (radar dish, shark fin, extra rocket), under the belly, on the tail, and engine nozzles.
+- **Power:** ten points to spend on engine, turning, armour, guns, afterburner and flares.
+- **Effects:** coloured or rainbow smoke, flame shapes, light strips, bullet and flare colours, engine sound, and fireworks, hearts or confetti when you shoot one down.
+- **Pilot:** helmet, visor, suit, glass, cockpit colours, and a duck, dice, cactus or disco ball to bring along.
+- **Saved:** keep up to 16 looks, or put one on all planes.
+
+The two **Surprise** buttons make a random look. Friends see your plane the way you built it when you play online.
 
 ## Planes
 
@@ -80,6 +94,7 @@ Fjords, Canyon (red desert), Frost (snow and sea ice) and Islands (beaches and l
 | G | | Wheels up or down |
 | V | | Flaps |
 | C | Sit in the cockpit, or go outside | Sit in the cockpit, or go outside |
+| B | Smoke on or off | Smoke on or off |
 | Z, X | Look at the target, look back | Look at the target, look back |
 | Hold Q | Look around with the mouse | Look around with the mouse |
 | M, P | Mute, pause | Mute, pause |
