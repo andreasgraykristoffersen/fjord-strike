@@ -57,7 +57,19 @@ float forest(vec2 p,float h,float ny){float n=texture2D(uNoise,p/5200.).r+.35*(t
 #endif
  return smoothstep(.44,.54,n+.08)*smoothstep(10.,26.,h)*(1.-smoothstep(620.,980.,h+(n-.5)*500.))*smoothstep(.70,.82,ny)*rwOut(p);}
 `;
-const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance'});
+/* ---------- the graphics can stop: the driver restarts, or the computer is too busy. Everything on the graphics card is gone then,
+ so remember the flight, load the page again and go on (glSave and glBack are in the 6g part) ---------- */
+let glSave=null,glDown=false,glWas=null;try{glWas=JSON.parse(sessionStorage.fs_gl||'null')}catch{}
+if(glWas?.low)qual='low';
+const glKeep=o=>{glWas=o;try{sessionStorage.fs_gl=JSON.stringify(o);return true}catch{return false}};
+function glStop(){if(glDown)return;glDown=true;const n=(glWas&&Date.now()-glWas.at<18e4?glWas.n:0)+1,old=glWas?.s||null;let s=null;try{s=glSave?.()}catch(e){console.warn(e)}const loading=!s;s||=old;
+ // stopped while loading, or twice in three minutes: use the lightest picture
+ const ok=glKeep({n,at:Date.now(),low:!!glWas?.low||loading||n>1,s,tell:1}),go=()=>location.reload();
+ for(const p of document.querySelectorAll('.panel'))p.classList.toggle('on',p.id=='load');$('touch').classList.remove('on');$('hud').style.visibility='hidden';$('bar').firstChild.style.width='0';
+ if(ok&&n<4){$('msg').textContent='The graphics stopped. Starting them again.';setTimeout(go,1500*n);return}
+ $('msg').textContent='The graphics keep stopping. Close other big programs, or restart the computer, and try again.';$('bar').hidden=true;const b=document.createElement('button');b.className='go';b.textContent='Try again';b.onclick=()=>{glKeep({n:0,at:0,low:true,s,tell:1});go()};$('msg').after(b);b.focus()}
+$('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();glStop()});
+let renderer;try{renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance'})}catch(e){console.warn(e);glStop();await new Promise(()=>{})}
 renderer.autoClear=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(62,1,NEAR,FAR);scene.add(camera);
 const mat=(o)=>new THREE.ShaderMaterial({...o,uniforms:{...U,...(o.uniforms||{})}});
@@ -307,7 +319,7 @@ function setTod(k){tod=k;U.uDay.value=k=='noon'?.3:k=='dusk'?1.7:.85;const t=TOD
  envRT?.dispose();envRT=pmrem.fromScene(envScene,0,.1,100);scene.environment=envRT.texture;scene.environmentIntensity=1.7;sunL.color.setRGB(...t.col.map(c=>c/t.col[0]));sunL.userData.i=t.col[0]*.62}
 const sunL=new THREE.DirectionalLight(0xffffff,3);sunL.castShadow=true;sunL.shadow.mapSize.set(1024,1024);Object.assign(sunL.shadow.camera,{left:-13,right:13,top:13,bottom:-13,near:1,far:80});sunL.shadow.bias=-.0006;sunL.shadow.normalBias=.03;scene.add(sunL,sunL.target);
 worker.onerror=e=>{$('msg').textContent='World generator stopped: '+e.message};
-const worldReady=new Promise(ok=>{worker.onmessage=e=>{const m=e.data;if(m.t=='p'){if($('load').classList.contains('on')){$('bar').firstChild.style.width=m.p*100+'%';$('msg').textContent=m.m}}
+const worldReady=new Promise(ok=>{worker.onmessage=e=>{if(glDown)return;const m=e.data;if(m.t=='p'){if($('load').classList.contains('on')){$('bar').firstChild.style.width=m.p*100+'%';$('msg').textContent=m.m}}
  else if(m.t=='shade'){SH=m.s;U.uS.value.image.data=m.s;U.uS.value.needsUpdate=true;bakeDone?.()}
  else if(m.t=='world'){HM=m.h;SH=m.s;RW=m.rw;U.uRw.value.set(RW.x,RW.z,Math.sin(RW.a),Math.cos(RW.a));chunkMM=m.mm;const mip={generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter};
   U.uH.value=dt2(m.h,2048,2048,THREE.RedFormat,THREE.FloatType,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});U.uHf.value=dt2(m.hh,1024,1024,THREE.RedFormat,THREE.HalfFloatType);
