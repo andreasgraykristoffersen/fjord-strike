@@ -111,12 +111,22 @@ function frame(t){if(glDown)return;requestAnimationFrame(frame);const raw=t-last
   if(ftN>45&&ft>18.6&&rs>.5){rs=Math.max(.5,rs*clamp(Math.sqrt(16.2/ft),.8,.94));resize();ftN=-15;ft=16.7;calm=0;tries++}
   else if(calm>25000&&rs<1&&tries<4){rs=Math.min(1,rs*1.08);resize();ftN=-15;calm=0}}
  if(mode!='pause')update(dt);draw();hud();if(mode=='shop')shopHud()}
+/* build one shader at a time, use it once and wait for it, so that no single job is long */
+async function smallBites(toMap,toScreen){const seen=new Set(),L=[];
+ for(const[S,rt]of[...toMap.map(s=>[s,rt1]),...toScreen.map(s=>[s,null])])S.traverse(o=>{if(!o.material)return;for(const m of[o.material].flat()){const k=[m.uuid,o.isInstancedMesh,!!o.instanceColor,o.receiveShadow,o.type,S.uuid].join();if(!seen.has(k)){seen.add(k);L.push([S,rt,o]);break}}});
+ const all=new Map();for(const S of[...toMap,...toScreen])S.traverse(o=>{if(o.material){all.set(o,o.layers.mask);o.layers.set(5)}});
+ const rest=async()=>{waitGpu();await new Promise(r=>setTimeout(r,0));if(glDown)await new Promise(()=>{})};let n=0;await rest();
+ for(const[S,rt,o]of L){const was=renderer.info.programs.length;renderer.setRenderTarget(rt);renderer.compile(o,camera,S);n++;if(renderer.info.programs.length==was&&n>1)continue;
+  await rest();const cull=o.frustumCulled;o.layers.set(0);o.frustumCulled=false;renderer.setRenderTarget(rt);renderer.render(S,camera);await rest();o.layers.set(5);o.frustumCulled=cull;$('bar').firstChild.style.width=80*n/L.length+'%'}
+ for(const[o,k]of all)o.layers.mask=k;renderer.setRenderTarget(null)}
 /* draw everything once behind the loading screen, so nothing has to load in the middle of a fight */
 async function warmUp(){const KS=[['raven'],['raven','foe'],['swift','foe'],['comet','foe'],['talon','foe'],['pike','foe'],['wasp']],a=KS.map(([k,s],i)=>{const j=makeJet(s?skinOf(k,s):skinOf(k),AIR[k]);j.g.position.set(i*30,1500,0);j.g.traverse(o=>o.frustumCulled=false);return j});camera.position.set(30,groundH(30,60)+40,60);camera.lookAt(30,1500,0);
  const wr=KS.map(([k,s],i)=>{const x=new THREE.Mesh(piecesOf(AIR[k])[1].g,M_wreck.get(skinOf(k,s)));x.position.set(i*30,1520,0);x.frustumCulled=false;x.castShadow=x.receiveShadow=true;scene.add(x);return x});shards.count=1;shards.setMatrixAt(0,mI.makeTranslation(0,1500,0));
  const all=[...patches,...patches.map(p=>p.sh),...nearT,grass,rocks,...lodMeshes];
  // let the graphics driver build all shaders in the background, so the loading screen keeps moving
  const ps=new THREE.Scene(),pg=new THREE.PlaneGeometry(2,2),post=[cloudMat,histMat,compMat,downMat,upMat,rayMat].map(m=>{const x=new THREE.Mesh(pg,m);ps.add(x);return x}),fs_=new THREE.Scene();fs_.add(new THREE.Mesh(pg,finalMat));
+ // without a real graphics card this is one long job, and the browser stops graphics that seem stuck: do it in small bites there
+ if(weak){cock.visible=true;await smallBites([scene,ps],[fs_])}
  let step=0;const jobs=[];const job=p=>jobs.push(p.then(()=>{$('bar').firstChild.style.width=20+80*++step/jobs.length+'%'}));$('bar').firstChild.style.width='20%';
  cock.visible=true;renderer.setRenderTarget(rt1);job(renderer.compileAsync(ps,camera));job(renderer.compileAsync(scene,camera));renderer.setRenderTarget(null);job(renderer.compileAsync(fs_,camera));await Promise.all(jobs);post.length=0;
  const r=ribbon(1,2,1,1);for(let i=0;i<5;i++)r.push(V3(i*9,1500,0),.5);r.step_(.01);r.done=true;puff(V3(0,1500,0),V3(),{l:.01,s0:1,s1:1});for(const y of[25,900]){camera.position.y=groundH(30,60)+y;cock.position.copy(camera.position);cock.quaternion.copy(camera.quaternion);cock.position.y-=.5;draw()}cock.visible=false;wr.forEach(x=>scene.remove(x));shards.count=0;for(const j of a){scene.remove(j.g);j.fm.dispose()}}

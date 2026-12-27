@@ -70,6 +70,12 @@ function glStop(){if(glDown)return;glDown=true;const n=(glWas&&Date.now()-glWas.
  $('msg').textContent='The graphics keep stopping. Close other big programs, or restart the computer, and try again.';$('bar').hidden=true;const b=document.createElement('button');b.className='go';b.textContent='Try again';b.onclick=()=>{glKeep({n:0,at:0,low:true,s,tell:1});go()};$('msg').after(b);b.focus()}
 $('gl').addEventListener('webglcontextlost',e=>{e.preventDefault();glStop()});
 let renderer;try{renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:false,powerPreference:'high-performance'})}catch(e){console.warn(e);glStop();await new Promise(()=>{})}
+/* no real graphics card: the processor draws everything, very slowly. Then use small pictures and wait for each piece of work */
+const weak=(()=>{const g=renderer.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');return/swiftshader|llvmpipe|softpipe|basic render|software/i.test(g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER)||'')})(),onePx=new Uint8Array(4);
+if(weak){let q;try{q=localStorage.fs_q}catch{}if(!QUAL[q])qual='low'}
+function waitGpu(){const g=renderer.getContext(),t=renderer.getRenderTarget();renderer.setRenderTarget(null);g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,onePx);renderer.setRenderTarget(t)}
+// flat pictures (plane details, signs, screens) are then faster without the graphics part too
+if(weak){const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(k,o){return get.call(this,k,k=='2d'?{...o,willReadFrequently:true}:o)}}
 renderer.autoClear=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(62,1,NEAR,FAR);scene.add(camera);
 const mat=(o)=>new THREE.ShaderMaterial({...o,uniforms:{...U,...(o.uniforms||{})}});
@@ -287,7 +293,7 @@ const finalMat=fsm(F,`varying vec2 vU;uniform sampler2D tC,tB,tG;uniform vec3 uS
   if(uSunUV.z>.01){float v=min(dot(texture2D(tG,clamp(uSunUV.xy,.01,.99)).rgb,vec3(.4)),1.)*uSunUV.z;vec2 s=uSunUV.xy-.5;for(int i=0;i<5;i++){float k=-.35-float(i)*.38+float(i==2)*.9;vec2 o=(q-s*k)*vec2(uAsp,1.);float R=.025+.028*float((i*3)%5);float f=smoothstep(R,R*.8,length(o))*(.35+.65*smoothstep(R*.4,R,length(o)));c+=f*v*.035*mix(vec3(1.,.55,.25),vec3(.3,.7,1.),fract(float(i)*.41));}}
   c*=uExp*(1.-r2*.75);c=aces(c*1.35);float l=dot(c,vec3(.25,.65,.1));c=mix(vec3(l),c,1.12);c=mix(c,vec3(.75,.05,.02),uHit*smoothstep(.08,.5,r2)*.75);
   c=mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c));float gr=fract(sin(dot(gl_FragCoord.xy+fract(uT)*91.,vec2(12.9898,78.233)))*43758.5453);c+=(gr-.5)*.022;gl_FragColor=vec4(c*uFade,1.);}`);
-let rt1,rt2,kR,kH=[],bl=[],gR,W=1,H=1,rs=1;
+let rt1,rt2,kR,kH=[],bl=[],gR,W=1,H=1,rs=weak?.5:1;
 const mkRT=(w,h,o={})=>new THREE.WebGLRenderTarget(Math.max(2,w|0),Math.max(2,h|0),{type:THREE.HalfFloatType,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,...o});
 const dTex=()=>{const d=new THREE.DepthTexture(1,1,THREE.UnsignedInt248Type);d.format=THREE.DepthStencilFormat;return d};
 function resize(){R.uHv.value=0;const q=QUAL[qual],cw=innerWidth||1280,ch=innerHeight||720;let p=Math.min(devicePixelRatio||1,q.px<1?1:q.px)*(q.px<1?q.px:1);const mx=qual=='high'?2560:qual=='med'?1920:1280;p=Math.min(p,mx/Math.max(cw,ch))*rs;W=cw*p|0;H=ch*p|0;
